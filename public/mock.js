@@ -1316,9 +1316,24 @@ export function installMock(c) {
   /* ================= Natija ================= */
   Screens.mockResult = ({ id }) => {
     const body = h('div.mk-body', skel(2));
+    // Yozish bo'limi bo'lsa — natija darhol ko'rsatiladi, AI bahosi esa fonda olinadi
+    const grade = (d) =>
+      api('/mock/write-grade', { method: 'POST', body: { id } })
+        .then((g) => {
+          if (!body.isConnected) return;
+          haptic('success');
+          body.replaceChildren(...resultContent({ ...d, result: g.result, writePending: false }));
+        })
+        .catch((e) => {
+          if (!body.isConnected) return;
+          body.replaceChildren(...resultContent({ ...d, writePending: false, writeError: e.message || 'AI bahosini olib bo‘lmadi', retry: () => { body.replaceChildren(...resultContent(d)); grade(d); } }));
+        });
     const load = () =>
       api(`/mock/result/${encodeURIComponent(id)}`)
-        .then((d) => body.replaceChildren(...resultContent(d)))
+        .then((d) => {
+          body.replaceChildren(...resultContent(d));
+          if (d.writePending) grade(d);
+        })
         .catch((e) => fail(body, e, load));
     load();
     return h('div.screen.mk-result', subTop('Imtihon natijasi'), body);
@@ -1336,17 +1351,31 @@ export function installMock(c) {
         { class: `l${r.level}` },
         h('small', r.title),
         h('div.mk-big', h('b', r.total), h('span', `/ ${r.max}`)),
-        r.grade ? h('span.mk-grade', `${r.grade}급`, r.estimated ? h('small', 'taxminiy') : null) : h('span.mk-grade.none', 'Daraja olinmadi'),
+        r.grade ? h('span.mk-grade', `${r.grade}급`, h('small', r.aiWrite ? 'AI bahosi bilan' : 'taxminiy')) : h('span.mk-grade.none', 'Daraja olinmadi'),
         h('p.mk-cuts', CUTS[r.level])
       )
     );
-    if (r.estimated) out.push(h('p.mk-note', 'Yozish bo‘limi avtomatik baholanmaydi, shuning uchun ball tinglash va o‘qish natijasi asosida 300 ballik shkalaga keltirildi.'));
+    if (d.writePending) out.push(h('p.mk-note', 'Yozish bo‘limingizni AI hozir baholamoqda. Bu 20–40 soniya vaqt oladi, umumiy ball keyin yangilanadi.'));
+    else if (r.aiWrite) out.push(h('p.mk-note', 'Yozish (쓰기) bo‘limi TOPIK mezonlari asosida AI tomonidan baholandi. Haqiqiy imtihonda baho biroz farq qilishi mumkin.'));
+    else if (r.estimated) out.push(h('p.mk-note', 'Yozish bo‘limi baholanmagani uchun ball tinglash va o‘qish natijasi asosida 300 ballik shkalaga keltirildi.'));
+    if (d.writeError) out.push(h('div.mk-werr', h('span', d.writeError), h('button.btn.btn-ghost', { onclick: d.retry }, icon('retry'), 'Qayta baholash')));
     out.push(
       h(
         'div.mk-secbars',
         r.sections.map((s) =>
-          s.key === 'write'
-            ? h('div.mk-secbar', h('div.mk-secbar-row', h('b', `${SEC_KO[s.key]} · ${s.uz}`), h('span', 'baholanmaydi')), h('small.faint', `Yozilgan: ${s.written.map((n, k) => `${k + 1}-topshiriq ${n} belgi`).join(' · ')}`))
+          s.key === 'write' && !s.graded
+            ? h(
+                'div.mk-secbar',
+                h('div.mk-secbar-row', h('b', `${SEC_KO[s.key]} · ${s.uz}`), d.writePending ? h('span.mk-wait', h('i.mk-spin'), 'AI baholamoqda…') : h('span', 'baholanmagan')),
+                d.writePending ? h('div.mk-bar.loading', h('i')) : null,
+                h('small.faint', `Yozilgan: ${s.written.map((n, k) => `${k + 1}-topshiriq ${n} belgi`).join(' · ')}`)
+              )
+            : s.key === 'write'
+            ? h(
+                'div.mk-secbar',
+                h('div.mk-secbar-row', h('b', `${SEC_KO[s.key]} · ${s.uz}`), h('span', h('b', s.score), ' ball · AI bahosi')),
+                h('div.mk-bar', h('i', { style: { width: `${s.score}%` } }))
+              )
             : h(
                 'div.mk-secbar',
                 h('div.mk-secbar-row', h('b', `${SEC_KO[s.key]} · ${s.uz}`), h('span', h('b', s.score), ` ball · ${s.correct}/${s.total} to‘g‘ri`)),
@@ -1355,6 +1384,8 @@ export function installMock(c) {
         )
       )
     );
+    const w = r.sections.find((s) => s.key === 'write' && s.graded && s.items);
+    if (w) out.push(...writeFeedback(w));
     if (d.premium) out.push(...premiumAnalysis(r, d.review));
     else out.push(lockedTeaser());
     out.push(
@@ -1367,8 +1398,33 @@ export function installMock(c) {
     return out;
   }
 
+  // Yozish bo'limi: har bir topshiriq bo'yicha AI bahosi va izohlari
+  function writeFeedback(w) {
+    return [
+      h('h2.mk-h2', 'Yozish (쓰기) — AI bahosi'),
+      h(
+        'div.mk-wlist',
+        w.items.map((x) =>
+          h(
+            'details.mk-witem',
+            h('summary', h('span.rv-n', x.n), h('span.rv-t', x.t), h('b.mk-wscore', `${x.score}`, h('small', ` / ${x.pts}`))),
+            h(
+              'div.rv-body',
+              x.parts.length > 1 ? h('div.mk-wparts', x.parts.map((p) => h('div', h('span', p.name), h('b', `${p.score} / ${p.max}`)))) : null,
+              x.summary ? h('p', x.summary) : null,
+              x.errors.length ? h('div.rv-label', 'Xatolar') : null,
+              x.errors.length ? h('ul.mk-werrs', x.errors.map((e) => h('li', h('s.ko', e.wrong), ' → ', h('b.ko', e.right), e.why ? h('small', e.why) : null))) : null,
+              x.tips.length ? h('div.rv-label', 'Maslahatlar') : null,
+              x.tips.length ? h('ul.mk-wtips', x.tips.map((t) => h('li', t))) : null
+            )
+          )
+        )
+      ),
+    ];
+  }
+
   function lockedTeaser() {
-    const feats = ['To‘g‘ri javob va sizning javobingiz', 'Audio matni va o‘qish matni', 'Zaif savol turlari tahlili', 'Har bir bo‘limga sarflangan vaqt', 'Yozish (쓰기) bo‘limi va namuna javoblar', 'Cheklovsiz mock imtihonlar'];
+    const feats = ['To‘g‘ri javob va sizning javobingiz', 'Audio matni va o‘qish matni', 'Zaif savol turlari tahlili', 'Har bir bo‘limga sarflangan vaqt', 'Yozish (쓰기) bo‘limi, AI bahosi va namuna javoblar', 'Cheklovsiz mock imtihonlar'];
     return h(
       'div.mk-lock',
       h('div.mk-lock-head', icon('lock'), h('b', 'Batafsil tahlil — Standart va IBT Pro tariflarida')),

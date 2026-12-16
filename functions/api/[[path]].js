@@ -32,11 +32,14 @@ import {
   promoPrice,
   scoreAttempt,
   reviewOf,
+  applyWriteGrade,
+  needsWriteGrade,
 } from '../../src/mock.js';
 import { CARD_ORDER, CARD_BY_ID, cardOut } from '../../src/cards.js';
 import { TYPE_WORDS, dailyWords, typeStats, jamo } from '../../src/typing.js';
 import { LESSON_LEVELS, SPEAK_DAILY, SPEAK_GLOBAL_DAILY, SPEAK_MAX_BYTES, AUDIO_MAX_BYTES, TTS_MODEL, VOICE_PRESETS, parseJson, parseLines, cleanLesson, liveProblems, publicLine, voiceSig, sha, ttsLine, b64ToBytes, scoreSpeech, transcribeKo } from '../../src/listen.js';
 import { AI_DAILY, AI_GLOBAL_DAILY, cleanInput, analyzeWithAI } from '../../src/write-ai.js';
+import { gradeMockWriting } from '../../src/mock-write-ai.js';
 
 const TEST_TTL_MS = 60 * 60 * 1000;
 const CARD_TTL_MS = 3 * 86400 * 1000;
@@ -101,6 +104,8 @@ async function dispatch(route, segs, request, env) {
       return mockNext(request, env);
     case 'POST /mock/heartbeat':
       return mockHeartbeat(request, env);
+    case 'POST /mock/write-grade':
+      return mockWriteGrade(request, env);
     case 'POST /mock/abandon':
       return mockAbandon(request, env);
     case 'GET /pay/info':
@@ -1214,7 +1219,7 @@ async function mockResult(request, env, id) {
   const set = SET_BY_ID[a.set_id];
   const premium = isPremium(user);
   const result = JSON.parse(a.result);
-  const out = { status: 'finished', premium, at: a.finished_at, result };
+  const out = { status: 'finished', premium, at: a.finished_at, result, writePending: needsWriteGrade(result) };
   if (premium) out.review = reviewOf(set, a);
   else {
     // Bepul: faqat bo'lim ballari va taxminiy daraja. Tahlil — Premium'da.
@@ -1224,6 +1229,51 @@ async function mockResult(request, env, id) {
   return json(out);
 }
 
+// TOPIK II mock: yozish bo'limini AI bilan baholash (natija sahifasi ochilganda bir marta)
+async function mockWriteGrade(request, env) {
+  const user = await requireUser(request, env);
+  const body = await readJson(request);
+  const a = await env.DB.prepare('SELECT * FROM mock_attempts WHERE id = ?').bind(String(body.id || '')).first();
+  if (!a || a.user_id !== user.id) throw new HttpError(404, 'Natija topilmadi');
+  if (a.status !== 'finished') throw new HttpError(409, 'Imtihon yakunlanmagan');
+  const set = SET_BY_ID[a.set_id];
+  const result = JSON.parse(a.result);
+  if (!set || !needsWriteGrade(result)) return json({ result });
+  const since = dayStart();
+  const all = await env.DB.prepare('SELECT COUNT(*) AS n FROM write_ai WHERE created_at >= ?').bind(since).first();
+  if ((all?.n || 0) >= AI_GLOBAL_DAILY) throw new HttpError(503, 'Bugun AI xizmatiga talab juda yuqori. Yozish bahosini ertaga ko‘rishingiz mumkin.');
+  // Bir vaqtda ikki marta baholanmasin: 2 daqiqalik "band" belgisi
+  const t = now();
+  const lock = await env.DB.prepare(
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE CAST(settings.value AS INTEGER) < ?"
+  )
+    .bind(`wgrade:${a.id}`, String(t), t - 120000)
+    .run();
+  if (!lock.meta.changes) throw new HttpError(409, 'Yozish hozir baholanmoqda. Birozdan keyin sahifani yangilang.');
+  const items = sectionsFor(set, true).find((s) => s.key === 'write')?.items || [];
+  let graded;
+  try {
+    graded = await gradeMockWriting(env, items, JSON.parse(a.answers || '{}'));
+  } finally {
+    await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind(`wgrade:${a.id}`).run();
+  }
+  applyWriteGrade(result, graded);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE mock_attempts SET result = ? WHERE id = ?').bind(JSON.stringify(result), a.id),
+    env.DB.prepare("INSERT INTO write_ai (user_id, task, chars, score, created_at) VALUES (?, 'mock', ?, ?, ?)").bind(
+      user.id,
+      graded.reduce((n, x) => n + x.chars, 0),
+      result.sections.find((s) => s.key === 'write').score,
+      t
+    ),
+  ]);
+  if (!isPremium(user)) {
+    delete result.types;
+    for (const s of result.sections) delete s.ms;
+  }
+  return json({ result });
+}
+
 /* ---------------- yozish mashg'uloti: AI tahlil (Premium) ---------------- */
 
 async function writeAI(request, env) {
@@ -1231,7 +1281,7 @@ async function writeAI(request, env) {
   if (planOf(user) !== 'pro') throw new HttpError(403, 'AI ustoz tahlili IBT Pro tarifida. Avtomatik tekshiruv bepul.');
   const x = cleanInput(await readJson(request));
   const since = dayStart();
-  const mine = await env.DB.prepare('SELECT COUNT(*) AS n FROM write_ai WHERE user_id = ? AND created_at >= ?').bind(user.id, since).first();
+  const mine = await env.DB.prepare("SELECT COUNT(*) AS n FROM write_ai WHERE user_id = ? AND created_at >= ? AND task != 'mock'").bind(user.id, since).first();
   if ((mine?.n || 0) >= AI_DAILY) throw new HttpError(429, `Bugungi ${AI_DAILY} ta AI tahlil limiti tugadi. Ertaga yana foydalanishingiz mumkin.`);
   const all = await env.DB.prepare('SELECT COUNT(*) AS n FROM write_ai WHERE created_at >= ?').bind(since).first();
   if ((all?.n || 0) >= AI_GLOBAL_DAILY) throw new HttpError(503, 'Bugun AI xizmatiga talab juda yuqori. Iltimos, ertaga qayta urinib ko‘ring.');

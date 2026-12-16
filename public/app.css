@@ -1054,3 +1054,27 @@ textarea.input { resize: vertical; min-height: 88px; padding-top: 12px; line-hei
 .tg-login .or::before, .tg-login .or::after { content: ''; flex: 1; height: 1px; background: var(--line-2); }
 .tg-login .btn-ghost.on { border-color: var(--rose); }
 .section-note { font-size: 13px; color: var(--muted); font-weight: 700; }
+
+/* Mock: yozish bo'limi AI bahosi */
+.mk-wait { display: inline-flex; align-items: center; gap: 7px; }
+.mk-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--rose); animation: mk-spin .8s linear infinite; }
+.mk-bar.loading i { display: block; width: 35%; height: 100%; border-radius: 99px; background: var(--rose); opacity: .7; animation: mk-slide 1.4s ease-in-out infinite; }
+@keyframes mk-spin { to { transform: rotate(360deg); } }
+@keyframes mk-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .mk-spin, .mk-bar.loading i { animation: none; } }
+.mk-werr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.mk-werr .btn { min-height: 40px; flex: none; }
+.mk-wlist { display: grid; gap: 10px; }
+.mk-witem { border-radius: 16px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.mk-witem > summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; min-height: 48px; }
+.mk-witem > summary::-webkit-details-marker { display: none; }
+.mk-witem .rv-t { flex: 1; font-weight: 700; font-size: 14px; }
+.mk-wscore { font-size: 17px; }
+.mk-wscore small { color: var(--muted); font-weight: 700; font-size: 13px; }
+.mk-witem .rv-body { padding: 0 14px 14px; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.mk-wparts { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); }
+.mk-wparts > div { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); }
+.mk-wparts b { color: var(--text); }
+.mk-werrs, .mk-wtips { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.mk-werrs s { color: var(--bad); }
+.mk-werrs small { display: block; color: var(--muted); }

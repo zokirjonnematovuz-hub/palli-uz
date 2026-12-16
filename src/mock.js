@@ -168,6 +168,26 @@ export function scoreAttempt(set, attempt) {
   };
 }
 
+// Yozish bo'limi AI bahosini natijaga qo'shadi: umumiy ball endi taxminiy emas (L + R + W, 300 ballik)
+export function applyWriteGrade(result, items) {
+  const w = result.sections.find((s) => s.key === 'write');
+  if (!w) return result;
+  w.graded = true;
+  w.ai = true;
+  w.score = Math.min(100, items.reduce((n, x) => n + x.score, 0));
+  w.max = 100;
+  w.items = items;
+  const lr = result.sections.filter((s) => s.key !== 'write').reduce((n, s) => n + s.score, 0);
+  result.total = lr + w.score;
+  result.estimated = false;
+  result.aiWrite = true;
+  result.grade = gradeFor(result.level, result.total);
+  return result;
+}
+
+// Yozish bo'limini AI bilan baholash kerakmi (TOPIK II, yozish bo'limi bor, hali baholanmagan)
+export const needsWriteGrade = (result) => !!result?.sections?.some((s) => s.key === 'write' && !s.graded);
+
 // Batafsil tahlil (faqat Premium): har bir savol, sizning javobingiz, to'g'ri javob, matn
 export function reviewOf(set, attempt) {
   const answers = JSON.parse(attempt.answers || '{}');

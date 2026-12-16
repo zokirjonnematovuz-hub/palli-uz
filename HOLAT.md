@@ -130,7 +130,7 @@ data/words.json, data/mocks/*.json
   - `config`, `me`, `leaderboard`, `summary`;
   - `auth/telegram`, `auth/guest`, `auth/tg-link`, `auth/tg-link/check`;
   - `test/start|answer`;
-  - `mock/home|start|next|answer|heartbeat|abandon`, `mock/result/:id`;
+  - `mock/home|start|next|answer|heartbeat|abandon`, `mock/result/:id`, `mock/write-grade` (yozishni AI bilan baholash);
   - `card/:id`;
   - `write/ai`;
   - `hand/state`, `hand/done`, `hand/share`;
@@ -250,3 +250,16 @@ Deploydan keyin tekshirish: `curl -s "https://palli.uz/admin?q=$RANDOM"`. Edge y
   - **O‘yinlar ↔ So‘z kartochkalari:** O‘yinlar bo‘limida birinchi bo‘lib «So‘z kartochkalari» bloki turadi (rasm bilan; Cards.block()). Kartochkadan chiqilganda qayerdan kelgan bo‘lsa (home yoki games), o‘sha yerga qaytadi. «So‘z ovchisi»da «Qaysi so‘zlar?» tanlovi bor: «Bilmagan so‘zlarim» (standart; avval Bilmayman, keyin Bilaman, keyin umumiy darajalar) yoki «Hamma so‘zlar». «Tez yozish»da ham «Bilmagan so‘zlarim» (standart) / «Bugungi 25 so‘z»; mine rejimida so‘zlar serverda card_marks dan tuziladi va type_runs.words ga yoziladi (migratsiya 0014), natija shu so‘zlar bo‘yicha tekshiriladi. Ikkala rejim natijasi bitta reytingga tushadi.
   - **Yozish o‘yinlarida xato ovozi:** umumiy ovozlar moduli public/sfx.js (key, buzz, ding(step), fanfare; WebAudio, fayl yo‘q). «Tez yozish» xato harfni qabul qilmaydi (harflar/자모 bo‘yicha tekshiriladi, 하→한→하나 oraliq holatlari xato emas), «bzzt» + titrash + silkinish; so‘z faqat to‘liq to‘g‘ri bo‘lsa o‘tadi. Aniqlik = to‘g‘ri harflar / (to‘g‘ri + xato bosishlar); errs serverga yuboriladi (typeStats 4-parametr). «So‘z ovchisi»da harf to‘silmaydi (javobni taxmin qilib bo‘lmasin) — matn hech bir so‘zga mos kelmay qolsa bir marta «bzzt» va qizil chegara; xato javob «bzz-bzz», to‘g‘ri so‘z «ding» (ketma-ketlikda balandlashadi), kombo — qisqa kuy. Eslatma: bump-version.mjs faqat qo‘sh tirnoqli import havolalarini yangilaydi — importlarni doim "..." bilan yozing.
   - **So‘z yozish (handDo) asboblari:** «Video» tugmasi va «Ko‘rsatish» (chizish animatsiyasi) olib tashlandi; o‘rniga «O‘qib berish» — sekin (rate 0.6): harf bo‘lsa nomi va ㅏ bilan o‘qilishi (ㅍ → 피읖, 파), so‘z bo‘lsa bo‘g‘inma-bo‘g‘in, keyin butun so‘z. «Tinglash» va katakni bosish ham yolg‘iz harfni nomi bilan aytadi (JAMO_NAME, hand.js). videoMode kodi qoldi, lekin tugmasi yo‘q.
+- **12-16:**
+  - **TOPIK II mock: yozish (쓰기) bo‘limi AI bilan baholanadi.**
+    - Yozish bo‘limi bor Standart va IBT Pro foydalanuvchilari uchun ishlaydi.
+    - Natija sahifasi darhol ochiladi; "AI baholamoqda…" yozuvi 15–35 soniya turadi, keyin umumiy ball haqiqiy 300 ballik bo‘ladi: tinglash + o‘qish + yozish. Darajada "AI bahosi bilan" yozuvi chiqadi.
+    - Mezonlar TOPIK'ka yaqin:
+      - 1-topshiriq (20 ball) — ㉠ va ㉡;
+      - 2-topshiriq (30 ball) va 3-topshiriq (50 ball) — mazmun 7/12, tuzilish 7/12, til 16/26.
+    - Har bir topshiriq bo‘yicha ochiladigan blok: ball, mezonlar bo‘yicha ball, o‘zbekcha izoh, matndan olingan xatolar → to‘g‘ri varianti, maslahatlar.
+    - Javob bo‘sh bo‘lsa, AI chaqirilmaydi va 0 ball qo‘yiladi.
+    - Natija `mock_attempts.result` ga yoziladi, ya'ni bir urinish faqat bir marta baholanadi. Eski urinishlar ham natija sahifasi ochilganda baholanadi.
+    - Baholash umumiy kunlik AI chegarasiga (`AI_GLOBAL_DAILY`) kiradi; `write_ai` jadvalida task='mock' bo‘lib yoziladi. Shaxsiy "AI ustoz" limitiga (`AI_DAILY`) kirmaydi.
+    - Bir vaqtda ikki marta baholanmasligi uchun 2 daqiqalik qulf ishlatiladi (`settings` jadvalida `wgrade:<id>` kaliti).
+    - Fayllar: `src/mock-write-ai.js` (yangi), `src/mock.js` (`applyWriteGrade`, `needsWriteGrade`), API, `public/mock.js` (`writeFeedback`), `app.css` (`.mk-w*`). Joylandi.

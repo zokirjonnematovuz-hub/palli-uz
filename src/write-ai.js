@@ -6,7 +6,7 @@ export const AI_GLOBAL_DAILY = 400; // butun xizmat uchun kunlik himoya chegaras
 const MODEL = '@cf/openai/gpt-oss-120b';
 const FALLBACK = '@cf/openai/gpt-oss-20b';
 
-const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, n);
+export const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, n);
 
 export function cleanInput(b) {
   const text = clip(b?.text, 2000).trim();
@@ -69,7 +69,7 @@ function userPrompt(x) {
     .join('\n');
 }
 
-function extractJson(s) {
+export function extractJson(s) {
   if (!s) return null;
   if (typeof s === 'object') return s;
   const a = s.indexOf('{');
