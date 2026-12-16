@@ -1,0 +1,15 @@
+{
+  "name": "palli-uz",
+  "private": true,
+  "version": "1.0.0",
+  "description": "palli.uz — TOPIK 1–2급 koreys tili so'z testi (Telegram Mini App)",
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes wrangler@4 pages dev --port 8788",
+    "db:local": "npx --yes wrangler@4 d1 migrations apply palli-db --local",
+    "db:remote": "npx --yes wrangler@4 d1 migrations apply palli-db --remote",
+    "deploy": "npx --yes wrangler@4 pages deploy --branch=main",
+    "audio": "node scripts/gen-audio.mjs",
+    "predeploy": "node scripts/bump-version.mjs"
+  }
+}

@@ -1,0 +1,21 @@
+# Cloudflare Pages sozlamalari — palli.uz
+name = "palli"
+pages_build_output_dir = "public"
+compatibility_date = "2025-06-01"
+
+[vars]
+# Telegram bot username (@ siz) va Mini App qisqa nomi (BotFather /newapp da berasiz)
+BOT_USERNAME = "Palliuzbot"
+APP_SHORT_NAME = ""
+SITE_URL = "https://palli.uz"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "palli-db"
+# palli-db (EEUR hududi)
+database_id = "49f2b1b5-7488-4970-9201-529df8b8d7ad"
+migrations_dir = "migrations"
+
+# Workers AI — yozish mashg‘ulotida Premium AI tahlil uchun
+[ai]
+binding = "AI"

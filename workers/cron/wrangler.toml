@@ -1,0 +1,13 @@
+# palli — har 10 daqiqada palli.uz/api/cron/tick ni chaqiradi:
+# obuna tugashi eslatmalari va to'xtab qolgan ommaviy xabarlarni davom ettirish.
+# CRON_KEY secret Pages loyihasidagi CRON_KEY bilan bir xil bo'lishi kerak.
+name = "palli-cron"
+main = "index.js"
+compatibility_date = "2025-06-01"
+workers_dev = false
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+TICK_URL = "https://palli.uz/api/cron/tick"

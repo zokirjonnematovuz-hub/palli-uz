@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+*.log
+.dev.vars*
+.claude/settings.local.json
+# foydalanuvchilarning ismlari va ballari — repoga kirmaydi
+reyting_hammasi.*

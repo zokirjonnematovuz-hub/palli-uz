@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "palli-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "wrangler@4", "pages", "dev", "--port", "8788", "--persist-to", "C:/Users/HP/AppData/Local/Temp/claude/s/079735431897/scratchpad/wstate"],
+      "port": 8788
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# Ilova fayllari keshda qolib ketmasin: har yangilanish darrov ko'rinsin
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/admin
+  Cache-Control: no-cache
+/app.js
+  Cache-Control: no-cache
+/app.css
+  Cache-Control: no-cache
+/admin.js
+  Cache-Control: no-cache
+/mock.js
+  Cache-Control: no-cache
+/services.js
+  Cache-Control: no-cache
+/write.js
+  Cache-Control: no-cache
+/write-data.js
+  Cache-Control: no-cache
+/write-check.js
+  Cache-Control: no-cache

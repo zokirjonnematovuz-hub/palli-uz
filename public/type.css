@@ -1,0 +1,61 @@
+/* palli — Tez yozish: qora fon, sariq raqamlar */
+.ty-screen { --ty-bg: #0d0d0f; --ty-card: #17171a; --ty-line: #26262b; --ty-dim: #5d5d66; --ty-text: #e9e6df; --ty-yel: #f3c56f; --ty-ok: #f59e2a; --ty-bad: #ef5a5a;
+  background: var(--ty-bg); color: var(--ty-text); min-height: 100dvh; padding: 12px 16px calc(24px + var(--safe-b)); display: flex; flex-direction: column; gap: 14px; }
+body:has(.ty-screen) { background: #0d0d0f; }
+.ty-ic { display: inline-flex; width: 20px; height: 20px; flex: none; } .ty-ic svg { width: 100%; height: 100%; }
+.ty-top { display: flex; align-items: center; gap: 12px; }
+.ty-icbtn { width: 44px; height: 44px; border-radius: 12px; background: var(--ty-card); color: var(--ty-text); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ty-title { flex: 1; display: grid; min-width: 0; } .ty-title b { font-size: 17px; } .ty-title span { color: var(--ty-dim); font-size: 13px; }
+.ty-count { font: 800 22px var(--font); color: var(--ty-yel); font-variant-numeric: tabular-nums; }
+.ty-words { display: flex; flex-wrap: wrap; gap: 6px 14px; align-content: flex-start; min-height: 120px; max-height: 190px; overflow-y: auto; padding: 4px 2px; font: 700 26px/1.45 var(--ko); scrollbar-width: none; }
+.ty-words::-webkit-scrollbar { display: none; }
+.ty-w { color: var(--ty-dim); border-bottom: 3px solid transparent; transition: color .12s; }
+.ty-w.ok { color: var(--ty-ok); } .ty-w.bad { color: var(--ty-bad); text-decoration: line-through; text-decoration-thickness: 2px; }
+.ty-w.cur { color: var(--ty-text); border-bottom-color: var(--ty-yel); } .ty-w.cur.wrong { border-bottom-color: var(--ty-bad); }
+.ty-load { width: 100%; display: flex; justify-content: center; padding: 30px 0; color: var(--ty-dim); }
+.ty-uz { min-height: 20px; color: var(--ty-dim); font-size: 14px; }
+.ty-input { width: 100%; min-height: 56px; padding: 0 16px; border-radius: 14px; background: var(--ty-card); border: 2px solid var(--ty-line); color: var(--ty-text); font: 700 24px var(--ko); caret-color: var(--ty-yel); }
+.ty-input:focus { outline: none; border-color: var(--ty-yel); } .ty-input.wrong { border-color: var(--ty-bad); color: var(--ty-bad); }
+.ty-input::placeholder { font: 600 14px var(--font); color: var(--ty-dim); }
+.ty-kb { background: var(--ty-card); } .ty-kb .vd-key { background: #222227; color: var(--ty-text); } .ty-kb .vd-key.on { background: var(--ty-yel); color: #111; }
+.ty-live { display: flex; justify-content: center; gap: 40px; }
+.ty-live div { display: grid; justify-items: center; } .ty-live b { font: 800 38px/1 var(--font); color: var(--ty-yel); font-variant-numeric: tabular-nums; } .ty-live span { color: var(--ty-dim); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ty-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ty-tool { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--ty-card); color: var(--ty-dim); font-weight: 800; font-size: 13.5px; }
+.ty-tool:hover, .ty-tool.on { color: var(--ty-yel); }
+.ty-help { margin: 0; text-align: center; color: var(--ty-dim); font-size: 13px; }
+/* natija */
+.ty-big { display: flex; justify-content: center; gap: 40px; margin-top: 6px; }
+.ty-big div, .ty-mini div { display: grid; justify-items: center; } .ty-big span, .ty-mini span { color: var(--ty-dim); font-size: 13px; font-weight: 800; letter-spacing: .06em; }
+.ty-big b { font: 900 56px/1 var(--font); color: var(--ty-yel); font-variant-numeric: tabular-nums; }
+.ty-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .ty-mini div { padding: 10px 6px; border-radius: 12px; background: var(--ty-card); } .ty-mini b { font-size: 18px; color: var(--ty-text); font-variant-numeric: tabular-nums; }
+.ty-chart-box { padding: 12px; border-radius: 14px; background: var(--ty-card); }
+.ty-chart-head, .ty-chart-ax { display: flex; justify-content: space-between; font-size: 12px; color: var(--ty-dim); font-weight: 700; } .ty-chart-head span:last-child { color: var(--ty-yel); }
+.ty-chart { width: 100%; height: auto; display: block; margin: 6px 0 2px; }
+.ty-chart .line { fill: none; stroke: var(--ty-yel); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.ty-chart .area { fill: rgba(243, 197, 111, .12); } .ty-chart .avg { stroke: var(--ty-dim); stroke-dasharray: 4 4; stroke-width: 1.2; }
+.ty-pb { margin: 0; text-align: center; color: var(--ty-yel); font-weight: 800; }
+.ty-wrong { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--ty-card); } .ty-wrong > b { font-size: 14px; }
+.ty-wrong > div { display: grid; gap: 6px; } .ty-wrong span { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.ty-wrong span b { font: 700 17px var(--ko); color: var(--ty-ok); } .ty-wrong s { font: 600 15px var(--ko); color: var(--ty-bad); } .ty-wrong em { font-style: normal; color: var(--ty-dim); font-size: 13px; }
+.ty-send { display: inline-flex; gap: 8px; align-items: center; justify-content: center; background: var(--ty-yel); color: #111; font-weight: 900; }
+.ty-send:disabled { opacity: .75; }
+.ty-rank { text-align: center; color: var(--ty-dim); font-size: 14px; } .ty-rank:empty { display: none; } .ty-rank b { color: var(--ty-yel); }
+.ty-done .btn-ghost { display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+.ty-sec { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; } .ty-sec h2 { margin: 0; font-size: 18px; } .ty-sec span { color: var(--ty-dim); font-size: 13px; }
+.ty-board .pts { color: var(--ty-yel); }
+@media (min-width: 900px) {
+  #app:has(.ty-screen) { max-width: 860px; }
+  .ty-screen { padding: 24px 32px 40px; }
+  .ty-words { font-size: 32px; max-height: 240px; }
+}
+@media (prefers-reduced-motion: reduce) { .ty-w { transition: none; } }
+.hd-type .hd-game-ic { background: #17171a; color: #f3c56f; }
+.ty-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--ty-card); }
+.ty-seg button { min-height: 40px; border-radius: 9px; color: var(--ty-dim); font-weight: 800; font-size: 14px; }
+.ty-seg button.on { background: #2a2a30; color: var(--ty-yel); }
+.ty-w.bad { text-decoration: none; }
+.ty-input.shake { animation: tyShake .22s ease-in-out; }
+@keyframes tyShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.ty-wrong s { text-decoration: none; font: 700 13px var(--font); }
+@media (prefers-reduced-motion: reduce) { .ty-input.shake { animation: none; } }
