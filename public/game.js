@@ -3,9 +3,9 @@
 // Qoidalar: 3 ta jon; 2 ta xato javob = 1 jon; pastga tushib ketgan so‘z = 1 jon. Vaqt cheklovi yo‘q.
 // So‘zlar eng osonidan boshlanadi: 1급 (qisqalari oldin), keyin 2급 … 6급.
 
-import { TOPICS } from "/hand-data.js?v=202612171810";
-import { makeSounds } from "/sfx.js?v=202612171810";
-import { jamo } from "/type.js?v=202612171810";
+import { TOPICS } from "/hand-data.js?v=202612171936";
+import { makeSounds } from "/sfx.js?v=202612171936";
+import { jamo } from "/type.js?v=202612171936";
 
 // 0 — «Birinchi so‘zlar» (eng oddiy, rasmli mavzulardagi 32 so‘z), keyin TOPIK 1급 … 6급
 const LEVEL_FILES = ['start', 'l1', 'l2', 'l3', 'l4', 'l5', 'l6'];
