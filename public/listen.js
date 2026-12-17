@@ -1,7 +1,7 @@
 // palli — «Tingla–Yoz–Gapir»: o‘zimiz ElevenLabs’da yaratgan audio darslar.
 // Tingla — jumlani eshitasiz; Yoz — eshitganingizni koreyscha yozasiz; Gapir — o‘zingiz aytasiz.
 // Har bir jumlaning ovozi alohida fayl (/api/audio/<xesh>), shuning uchun so‘z kesilmaydi va aralashmaydi.
-// O‘z ovozini yozib tinglash — hammaga bepul; AI talaffuz bahosi — faqat IBT Pro.
+// O‘z ovozini yozib tinglash — hammaga bepul; AI talaffuz bahosi — faqat Palli Pro.
 
 const VI = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -138,7 +138,7 @@ export function installListen(c) {
       put(
         note,
         vi('lock'),
-        h('span', d.pro ? ['Sizda ', h('b', 'IBT Pro'), ' — har bir jumlada AI talaffuzingizni baholaydi.'] : ['Tinglash, yozish va o‘z ovozingizni eshitish — bepul. Talaffuzni AI baholashi — ', h('b', 'IBT Pro'), ' tarifida.'])
+        h('span', d.pro ? ['Sizda ', h('b', 'Palli Pro'), ' — har bir jumlada AI talaffuzingizni baholaydi.'] : ['Tinglash, yozish va o‘z ovozingizni eshitish — bepul. Talaffuzni AI baholashi — ', h('b', 'Palli Pro'), ' tarifida.'])
       );
     };
 
@@ -521,7 +521,7 @@ export function installListen(c) {
       h('div.vd-micbox', micBtn, micTxt, h('div.vd-two', mine, replayBtn('Asl jumla'))),
       P.pro
         ? null
-        : h('div.vd-lock', vi('lock'), h('span', 'AI talaffuzni baholashi — IBT Pro’da'), h('button', { onclick: () => go('pay', { plan: 'pro' }) }, 'Ochish'))
+        : h('div.vd-lock', vi('lock'), h('span', 'AI talaffuzni baholashi — Palli Pro’da'), h('button', { onclick: () => go('pay') }, 'Ochish'))
     );
     const last = P.k >= P.order.length - 1;
     put(R.foot, h('button.btn.btn-rose.btn-block.vd-main', { onclick: next }, last ? 'Natijani ko‘rish' : 'Keyingi jumla', vi('arrow')));

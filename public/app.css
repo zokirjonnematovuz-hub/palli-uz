@@ -915,6 +915,7 @@ textarea.input { resize: vertical; min-height: 88px; padding-top: 12px; line-hei
 .mk-plan-btns .btn { min-height: 56px; flex-direction: column; gap: 0; padding: 6px 10px; line-height: 1.2; }
 .mk-plan-btns .btn b { font-size: 16px; color: inherit; }
 .mk-plan-btns .btn small { font-size: 12.5px; font-weight: 700; opacity: 0.85; }
+.mk-plan-btns .btn b { white-space: nowrap; font-size: clamp(13.5px, 4vw, 16px); }
 .mk-set-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mk-set-btns .mk-go { white-space: normal; gap: 6px; line-height: 1.15; text-align: left; min-width: 0; }
 .mk-set-btns .mk-go { padding: 0 12px; font-size: 15px; min-height: 52px; }
@@ -1033,6 +1034,7 @@ textarea.input { resize: vertical; min-height: 88px; padding-top: 12px; line-hei
 .pay-plan li { display: flex; gap: 6px; align-items: flex-start; font-size: 13.5px; font-weight: 600; color: var(--muted); line-height: 1.35; }
 .pay-plan li .ic { width: 15px; height: 15px; flex: none; color: var(--ok); margin-top: 2px; }
 .pay-plan.on { border-color: var(--rose); background: linear-gradient(150deg, rgba(var(--rose-rgb), 0.12), var(--card)); }
+.pay-plan-sub { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); line-height: 1.4; }
 .pay-plan.on .pay-plan-top > b { color: var(--rose); }
 
 /* to'lov: promokod */

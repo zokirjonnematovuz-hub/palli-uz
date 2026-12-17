@@ -4,7 +4,7 @@ import T2_01 from '../data/mocks/t2-01.json';
 
 export const FREE_PER_MONTH = 1; // bepul foydalanuvchiga oyiga oddiy mock soni
 export const PRACTICE_PLAYS = 2; // tayyorgarlik uchun: har bir audio kamida 2 marta (haqiqiy imtihonda 1 marta)
-export const PRICES = { std: 14000, pro: 25000, proIg: 15000 }; // so'm / 30 kun
+export const PRICES = { one: 15000 }; // yagona tarif «Palli Pro», so'm / 30 kun
 export const SECTION_GRACE_MS = 8000; // bo'lim vaqti tugaganidan keyin tarmoq uchun zaxira
 export const HEARTBEAT_LIMIT_MS = 90000; // shu muddat signal kelmasa — imtihon bekor
 export const PREMIUM_DAYS = 30;
@@ -92,18 +92,12 @@ export function monthStart(ts = Date.now()) {
 
 export const isPremium = (u, t = Date.now()) => (u.premium_until || 0) > t;
 
-// Tarif: free | std (Standart) | pro (IBT Pro)
-export const planOf = (u, t = Date.now()) => (isPremium(u, t) ? (u.plan === 'std' ? 'std' : 'pro') : 'free');
-export const normPlan = (p) => (p === 'std' ? 'std' : 'pro');
+// Yagona pullik tarif — «Palli Pro» (ichki nomi 'pro'). Eski Standart obunachilari ham hamma imkoniyatni oladi.
+export const planOf = (u, t = Date.now()) => (isPremium(u, t) ? 'pro' : 'free');
+export const normPlan = () => 'pro';
+export const PLAN_TITLE = 'Palli Pro';
 
-// Narx: Standart 14 000; IBT Pro 25 000, Instagram obunachisiga −40% (15 000)
-export function priceFor(u, plan = 'pro', P = PRICES) {
-  if (normPlan(plan) === 'std') return P.std;
-  return u.ig_follow ? P.proIg : P.pro;
-}
-
-// Promokod chegirmasi: 100 so'mga yaxlitlanadi, kamida 1 000 so'm
-export const promoPrice = (base, percent) => Math.max(1000, Math.round((base * (100 - percent)) / 100 / 100) * 100);
+export const priceFor = (_u, _plan, P = PRICES) => P.one;
 
 function gradeFor(level, total) {
   const cuts = level === 1 ? [[140, 2], [80, 1]] : [[230, 6], [190, 5], [150, 4], [120, 3]];

@@ -26,10 +26,9 @@ import {
   monthStart,
   isPremium,
   planOf,
-  normPlan,
   PRICES,
   priceFor,
-  promoPrice,
+  PLAN_TITLE,
   scoreAttempt,
   reviewOf,
   applyWriteGrade,
@@ -112,8 +111,8 @@ async function dispatch(route, segs, request, env) {
       return payInfo(request, env);
     case 'POST /pay/submit':
       return paySubmit(request, env);
-    case 'GET /pay/promo':
-      return payPromo(request, env);
+    case 'POST /track':
+      return trackScreens(request, env);
     case 'POST /cron/tick':
       return cronTick(request, env);
     case 'POST /write/ai':
@@ -140,6 +139,8 @@ async function dispatch(route, segs, request, env) {
       return typeSubmit(request, env);
     case 'GET /type/board':
       return typeBoard(request, env);
+    case 'GET /type/podium':
+      return typePodium(request, env);
     case 'GET /lessons':
       return lessonsList(request, env);
     case 'GET /lesson':
@@ -704,6 +705,93 @@ async function typeBoard(request, env) {
   return json({ period, items, me });
 }
 
+// Bosh sahifa uchun: eng tez 3 ta (ism bilan) va eng sekin 3 ta (ismsiz; o‘zi bo‘lsa «Siz»)
+async function typePodium(request, env) {
+  const period = new URL(request.url).searchParams.get('period') === 'day' ? 'day' : 'week';
+  const since = typeSince(period);
+  const uid = await readToken(env, request);
+  const rows = await env.DB.prepare(
+    `SELECT u.id, u.name, u.handle, u.platform, u.photo, u.verified, MAX(t.wpm) AS wpm
+     FROM type_runs t JOIN users u ON u.id = t.user_id
+     WHERE t.finished_at >= ? AND u.blocked = 0 AND t.wpm IS NOT NULL
+     GROUP BY t.user_id
+     ORDER BY wpm DESC, MIN(t.finished_at) ASC`
+  )
+    .bind(since)
+    .all();
+  const all = rows.results;
+  const top = all.slice(0, 3).map((r, i) => ({ rank: i + 1, name: r.name, handle: r.handle, platform: r.platform, photo: r.photo, verified: !!r.verified, wpm: r.wpm, isMe: r.id === uid }));
+  // Pastki uchlik tepadagilar bilan kesishmaydi: kamida 4 ishtirokchi bo‘lsa chiqadi
+  const rest = all.slice(3);
+  const bottom = rest.slice(-3).reverse().map((r, k) => ({ rank: all.length - k, wpm: r.wpm, isMe: r.id === uid }));
+  const mine = uid ? all.findIndex((r) => r.id === uid) : -1;
+  return json({ period, total: all.length, top, bottom, me: mine >= 0 ? { rank: mine + 1, wpm: all[mine].wpm } : null });
+}
+
+/* ---------------- faollik statistikasi ---------------- */
+
+// Ekranlar bo‘limlarga guruhlanadi; admin «Faollik» sahifasi shu tartibda ko‘rsatadi
+const SECTIONS = [
+  ['mock', 'Mock TOPIK', ['mock', 'mockIntro', 'mockCheck', 'exam', 'mockResult', 'mockAbandoned']],
+  ['type', 'Tez yozish', ['type', 'typeDone']],
+  ['hand', 'So‘z yozish (qo‘lda)', ['hand', 'handDo', 'handDone']],
+  ['write', '쓰기 · matn yozish', ['write', 'writeTask', 'writeResult']],
+  ['cards', 'So‘z kartochkalari', ['cards', 'cardsList']],
+  ['game', 'So‘z ovchisi', ['game', 'gamePlay', 'gameOver']],
+  ['games', 'O‘yinlar bo‘limi', ['games']],
+  ['quiz', 'So‘z testi', ['home', 'quiz', 'result']],
+  ['board', 'Reyting', ['leaderboard']],
+  ['listen', 'Tingla–Yoz–Gapir', ['listen', 'listenPlay', 'listenDone']],
+  ['pay', 'To‘lov sahifasi', ['pay']],
+];
+const SCREEN_SECTION = Object.fromEntries(SECTIONS.flatMap(([k, , list]) => list.map((s) => [s, k])));
+
+async function trackScreens(request, env) {
+  const uid = await readToken(env, request);
+  if (!uid) return json({ ok: false });
+  const b = await readJson(request);
+  const items = (Array.isArray(b?.items) ? b.items : []).slice(0, 40);
+  const day = dayStart();
+  const stmts = [];
+  for (const x of items) {
+    const s = String(x?.s || '');
+    if (!SCREEN_SECTION[s]) continue;
+    const v = Math.max(0, Math.min(50, Math.floor(Number(x.v)) || 0));
+    const ms = Math.max(0, Math.min(15 * 60 * 1000, Math.floor(Number(x.ms)) || 0)); // bir yuborishda ekran boshiga ≤ 15 daqiqa
+    if (!v && !ms) continue;
+    stmts.push(
+      env.DB.prepare(
+        'INSERT INTO screen_time (user_id, day, screen, visits, ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, day, screen) DO UPDATE SET visits = visits + excluded.visits, ms = ms + excluded.ms'
+      ).bind(uid, day, s, v, ms)
+    );
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  return json({ ok: true });
+}
+
+// Admin uchun: davr bo‘yicha bo‘limlar va ekranlar (kirganlar soni, ochilishlar, vaqt), kunlik faollar
+async function activityReport(env, days) {
+  const since = dayStart() - (days - 1) * 86400000;
+  const [byScreen, bySection, daily, total] = await env.DB.batch([
+    env.DB.prepare('SELECT screen, COUNT(DISTINCT user_id) AS users, SUM(visits) AS visits, SUM(ms) AS ms FROM screen_time WHERE day >= ? GROUP BY screen').bind(since),
+    env.DB.prepare('SELECT user_id, screen, SUM(ms) AS ms, SUM(visits) AS v FROM screen_time WHERE day >= ? GROUP BY user_id, screen').bind(since),
+    env.DB.prepare('SELECT day, COUNT(DISTINCT user_id) AS users, SUM(ms) AS ms FROM screen_time WHERE day >= ? GROUP BY day ORDER BY day').bind(since),
+    env.DB.prepare('SELECT COUNT(DISTINCT user_id) AS users, SUM(ms) AS ms FROM screen_time WHERE day >= ?').bind(since),
+  ]);
+  const scr = Object.fromEntries(byScreen.results.map((r) => [r.screen, r]));
+  const secUsers = {};
+  for (const r of bySection.results) {
+    const k = SCREEN_SECTION[r.screen];
+    if (!k) continue;
+    (secUsers[k] ||= new Set()).add(r.user_id);
+  }
+  const sections = SECTIONS.map(([key, title, list]) => {
+    const screens = list.map((s) => ({ screen: s, users: scr[s]?.users || 0, visits: scr[s]?.visits || 0, ms: scr[s]?.ms || 0 }));
+    return { key, title, users: secUsers[key]?.size || 0, visits: screens.reduce((n, x) => n + x.visits, 0), ms: screens.reduce((n, x) => n + x.ms, 0), screens };
+  }).sort((a, b) => b.ms - a.ms);
+  return { days, since, users: total.results[0]?.users || 0, ms: total.results[0]?.ms || 0, daily: daily.results, sections };
+}
+
 /* ---------------- «Tingla–Yoz–Gapir» (audio darslar) ---------------- */
 
 const speakerNames = (txt) => Object.fromEntries(Object.entries(parseJson(txt, {})).map(([k, v]) => [k, v?.name || k]));
@@ -756,10 +844,10 @@ async function lessonAudio(env, hash) {
   return new Response(new Uint8Array(r.data), { headers: { 'content-type': r.mime, 'cache-control': 'public, max-age=31536000, immutable' } });
 }
 
-// Talaffuz tekshiruvi — faqat IBT Pro. Ovoz saqlanmaydi: matnga aylantirilib, darhol solishtiriladi.
+// Talaffuz tekshiruvi — faqat Palli Pro. Ovoz saqlanmaydi: matnga aylantirilib, darhol solishtiriladi.
 async function lessonSpeak(request, env) {
   const user = await requireUser(request, env);
-  if (planOf(user) !== 'pro') throw new HttpError(403, 'AI talaffuz bahosi IBT Pro tarifida. O‘z ovozingizni tinglab solishtirish — bepul.');
+  if (planOf(user) !== 'pro') throw new HttpError(403, 'AI talaffuz bahosi Palli Pro tarifida. O‘z ovozingizni tinglab solishtirish — bepul.');
   const b = await readJson(request);
   const id = Number(b.id);
   const i = Math.floor(Number(b.i));
@@ -1038,7 +1126,7 @@ async function mockHome(request, env) {
     plan,
     premiumUntil: user.premium_until || 0,
     price: priceFor(user, 'pro', (await getSettings(env)).prices),
-    prices: await pricesFor(env, user),
+    planTitle: PLAN_TITLE,
     ibtTrial: plan !== 'pro' && !trialUsed,
     examNo: `P${String(user.id).padStart(6, '0')}`,
     freePerMonth: FREE_PER_MONTH,
@@ -1085,12 +1173,12 @@ async function mockStart(request, env) {
 
   if (mode === 'ibt') {
     if (plan !== 'pro' && (await ibtTrialUsed(env, user.id))) {
-      throw new HttpError(402, 'IBT rejimini bepul sinab ko‘rish imkoniyatidan foydalandingiz. IBT Pro tarifi bilan cheklovsiz topshirishingiz mumkin.');
+      throw new HttpError(402, 'IBT rejimini bepul sinab ko‘rish imkoniyatidan foydalandingiz. Palli Pro tarifi bilan cheklovsiz topshirishingiz mumkin.');
     }
   } else if (!premium && (await freeUsed(env, user.id)) >= FREE_PER_MONTH) {
     throw new HttpError(
       402,
-      `Bu oy uchun bepul mock imtihonidan foydalandingiz. Standart yoki IBT Pro tarifi bilan cheklovsiz topshirishingiz mumkin.`
+      `Bu oy uchun bepul mock imtihonidan foydalandingiz. Palli Pro tarifi bilan cheklovsiz topshirishingiz mumkin.`
     );
   }
   const id = randomId();
@@ -1278,7 +1366,7 @@ async function mockWriteGrade(request, env) {
 
 async function writeAI(request, env) {
   const user = await requireUser(request, env);
-  if (planOf(user) !== 'pro') throw new HttpError(403, 'AI ustoz tahlili IBT Pro tarifida. Avtomatik tekshiruv bepul.');
+  if (planOf(user) !== 'pro') throw new HttpError(403, 'AI ustoz tahlili Palli Pro tarifida. Avtomatik tekshiruv bepul.');
   const x = cleanInput(await readJson(request));
   const since = dayStart();
   const mine = await env.DB.prepare("SELECT COUNT(*) AS n FROM write_ai WHERE user_id = ? AND created_at >= ? AND task != 'mock'").bind(user.id, since).first();
@@ -1306,17 +1394,15 @@ async function writeAI(request, env) {
 async function payInfo(request, env) {
   const user = await requireUser(request, env);
   const last = await env.DB.prepare(
-    'SELECT id, amount, plan, status, note, ig_handle, created_at, reviewed_at FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 1'
+    "SELECT id, amount, plan, status, note, created_at, reviewed_at FROM payments WHERE user_id = ? AND plan != 'donate' ORDER BY id DESC LIMIT 1"
   )
     .bind(user.id)
     .first();
   return json({
     price: priceFor(user, 'pro', (await getSettings(env)).prices),
-    prices: await pricesFor(env, user),
-    list: (await getSettings(env)).prices,
+    planTitle: PLAN_TITLE,
     plan: planOf(user),
     paidMonths: user.paid_months || 0,
-    igFollow: !!user.ig_follow,
     premium: isPremium(user),
     premiumUntil: user.premium_until || 0,
     card: env.PAY_CARD || '',
@@ -1337,33 +1423,23 @@ async function paySubmit(request, env) {
   const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
   const isJpg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
   if (!isPng && !isJpg) throw new HttpError(415, 'Chek rasmi PNG yoki JPG bo‘lsin');
-  let ig = (request.headers.get('x-ig') || '').trim().replace(/^@/, '');
-  ig = /^[A-Za-z0-9._]{1,30}$/.test(ig) ? ig : null;
-  const plan = normPlan(request.headers.get('x-plan'));
-  const { prices } = await getSettings(env);
-  const base = prices[plan];
-  let amount = priceFor(user, plan, prices);
-  let promo = null;
-  const code = (request.headers.get('x-promo') || '').trim();
-  if (code) {
-    const pc = await findPromo(env, code, plan);
-    const pp = promoPrice(base, pc.percent);
-    if (pp < amount) {
-      amount = pp;
-      promo = pc.code;
-    }
+  // Ikki xil to'lov: yagona tarif (narx serverda) yoki qo'llab-quvvatlash (summani foydalanuvchi yozadi, minimal yo'q)
+  const donate = request.headers.get('x-kind') === 'donate';
+  let amount = priceFor(user, 'pro', (await getSettings(env)).prices);
+  if (donate) {
+    amount = Math.floor(Number(request.headers.get('x-amount')));
+    if (!(amount >= 1 && amount <= 100000000)) throw new HttpError(400, 'Summani so‘mda kiriting');
   }
-  const stmts = [
-    env.DB.prepare(
-      `INSERT INTO payments (user_id, amount, base_amount, promo, plan, ig_handle, mime, receipt, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
-    ).bind(user.id, amount, base, promo, plan, ig, isPng ? 'image/png' : 'image/jpeg', buf, now()),
-  ];
-  if (promo) stmts.push(env.DB.prepare('UPDATE promo_codes SET used = used + 1 WHERE code = ?').bind(promo));
-  await env.DB.batch(stmts);
+  const plan = donate ? 'donate' : 'pro';
+  await env.DB.prepare(
+    `INSERT INTO payments (user_id, amount, base_amount, promo, plan, ig_handle, mime, receipt, status, created_at) VALUES (?, ?, ?, NULL, ?, NULL, ?, ?, 'pending', ?)`
+  )
+    .bind(user.id, amount, amount, plan, isPng ? 'image/png' : 'image/jpeg', buf, now())
+    .run();
   await tgSend(
     env,
     env.ADMIN_CHAT_ID,
-    `Yangi to‘lov (${plan === 'std' ? 'Standart' : 'IBT Pro'}): ${user.name}${user.handle ? ' @' + user.handle : ''} — ${amount.toLocaleString('ru-RU')} so‘m${promo ? `, promokod: ${promo}` : ''}${ig ? `, IG: @${ig}` : ''}. Admin panelda tekshiring.`
+    `${donate ? 'Qo‘llab-quvvatlash' : `Yangi to‘lov (${PLAN_TITLE})`}: ${user.name}${user.handle ? ' @' + user.handle : ''} — ${amount.toLocaleString('ru-RU')} so‘m. Admin panelda tekshiring.`
   );
   return json({ ok: true });
 }
@@ -1556,7 +1632,7 @@ async function handleUpdate(env, u) {
   });
 }
 
-/* ---------------- sozlamalar, promokod, Telegram, eslatmalar ---------------- */
+/* ---------------- sozlamalar, Telegram, eslatmalar ---------------- */
 
 let SETTINGS_CACHE = null;
 let SETTINGS_AT = 0;
@@ -1568,44 +1644,13 @@ async function getSettings(env, fresh = false) {
   let prices = { ...PRICES };
   try {
     const p = JSON.parse(m.prices || '{}');
-    for (const k of ['std', 'pro', 'proIg']) if (Number(p[k]) >= 1000) prices[k] = Math.round(Number(p[k]));
+    if (Number(p.one) >= 1000) prices.one = Math.round(Number(p.one));
   } catch {}
   SETTINGS_CACHE = { prices, reminders: m.reminders !== '0', tgLogin: m.tg_login === '1' };
   SETTINGS_AT = Date.now();
   return SETTINGS_CACHE;
 }
 
-async function pricesFor(env, user) {
-  const { prices } = await getSettings(env);
-  return { std: priceFor(user, 'std', prices), pro: priceFor(user, 'pro', prices) };
-}
-
-const cleanCode = (v) => String(v || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
-
-// Promokodni tekshiradi; yaroqsiz bo'lsa — tushunarli xato
-async function findPromo(env, raw, plan) {
-  const code = cleanCode(raw);
-  if (!code) throw new HttpError(400, 'Promokodni kiriting');
-  const pc = await env.DB.prepare('SELECT * FROM promo_codes WHERE code = ?').bind(code).first();
-  if (!pc || !pc.active) throw new HttpError(404, 'Bunday promokod topilmadi');
-  if (pc.expires_at && pc.expires_at < now()) throw new HttpError(410, 'Promokod muddati tugagan');
-  if (pc.max_uses && pc.used >= pc.max_uses) throw new HttpError(410, 'Promokod limiti tugagan');
-  if (pc.plan !== 'any' && pc.plan !== normPlan(plan)) {
-    throw new HttpError(400, `Bu promokod faqat ${pc.plan === 'std' ? 'Standart' : 'IBT Pro'} tarifi uchun`);
-  }
-  return pc;
-}
-
-async function payPromo(request, env) {
-  const user = await requireUser(request, env);
-  const url = new URL(request.url);
-  const plan = normPlan(url.searchParams.get('plan'));
-  const pc = await findPromo(env, url.searchParams.get('code'), plan);
-  const { prices } = await getSettings(env);
-  const own = priceFor(user, plan, prices);
-  const price = promoPrice(prices[plan], pc.percent);
-  return json({ code: pc.code, percent: pc.percent, plan, price: Math.min(price, own), better: price < own });
-}
 
 // Telegram API chaqiruvi: natija va xato sababi bilan
 async function tgCall(env, method, payload) {
@@ -1664,8 +1709,6 @@ const AUDIENCES = {
   all: ['Hammaga', '?1 = ?1'],
   free: ['Bepul foydalanuvchilar', 'premium_until <= ?1'],
   paid: ['Barcha obunachilar', 'premium_until > ?1'],
-  std: ['Standart obunachilari', "premium_until > ?1 AND plan = 'std'"],
-  pro: ['IBT Pro obunachilari', "premium_until > ?1 AND plan != 'std'"],
   expiring: ['Obunasi 3 kunda tugaydiganlar', 'premium_until > ?1 AND premium_until <= ?1 + 259200000'],
   expired: ['Obunasi tugaganlar', 'premium_until > 0 AND premium_until <= ?1'],
   inactive: ['7 kundan beri kirmaganlar', 'last_seen < ?1 - 604800000'],
@@ -1732,11 +1775,11 @@ async function sendReminders(env, limit = 20) {
     .all();
   let n = 0;
   for (const u of rows.results) {
-    const name = u.plan === 'std' ? 'Standart' : 'IBT Pro';
+    const name = PLAN_TITLE;
     const text =
       u.kind === 'exp3'
-        ? `Hurmatli foydalanuvchi, palli ${name} tarifingiz ${fmtDayTz(u.premium_until)} kuni tugaydi. Mashg‘ulotlaringiz to‘xtab qolmasligi uchun obunani oldindan uzaytirishingiz mumkin.`
-        : `palli ${name} tarifingiz muddati tugadi. Oyiga 1 ta bepul mock sizda saqlanib qoladi. Cheklovsiz mashq qilishni davom ettirish uchun obunani yangilashingiz mumkin.`;
+        ? `Hurmatli foydalanuvchi, ${name} tarifingiz ${fmtDayTz(u.premium_until)} kuni tugaydi. Mashg‘ulotlaringiz to‘xtab qolmasligi uchun obunani oldindan uzaytirishingiz mumkin.`
+        : `${name} tarifingiz muddati tugadi. Oyiga 1 ta bepul mock sizda saqlanib qoladi. Cheklovsiz mashq qilishni davom ettirish uchun obunani yangilashingiz mumkin.`;
     await env.DB.prepare('INSERT OR IGNORE INTO reminders_sent (user_id, kind, until, created_at) VALUES (?, ?, ?, ?)').bind(u.id, u.kind, u.premium_until, t).run();
     const res = await sendToUser(env, u, text, { kind: 'app', text: 'Obunani uzaytirish' });
     if (res.ok) n++;
@@ -1844,28 +1887,28 @@ async function admin(segs, request, env) {
     const user = await DB.prepare('SELECT * FROM users WHERE id = ?').bind(pay.user_id).first();
     const t = now();
     const note = String(body.note || '').slice(0, 300) || null;
+    if (body.action === 'approve' && pay.plan === 'donate') {
+      await DB.prepare("UPDATE payments SET status = 'approved', note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'").bind(note, t, id).run();
+      await logAdmin(env, 'pay_approve', user.id, `${pay.amount} so‘m · qo‘llab-quvvatlash`);
+      await tgSend(env, user.tg_id, `Qo‘llab-quvvatlaganingiz uchun katta rahmat! ${pay.amount.toLocaleString('ru-RU')} so‘m palli’ni rivojlantirishga sarflanadi.`);
+      return json({ ok: true });
+    }
     if (body.action === 'approve') {
       const until = Math.max(t, user.premium_until || 0) + PREMIUM_DAYS * 86400000;
       await DB.batch([
         DB.prepare("UPDATE payments SET status = 'approved', note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'").bind(note, t, id),
-        DB.prepare('UPDATE users SET premium_until = ?, plan = ?, paid_months = paid_months + 1, ig_follow = ? WHERE id = ?').bind(
-          until,
-          normPlan(pay.plan),
-          body.ig ? 1 : user.ig_follow,
-          user.id
-        ),
+        DB.prepare("UPDATE users SET premium_until = ?, plan = 'pro', paid_months = paid_months + 1 WHERE id = ?").bind(until, user.id),
       ]);
       const d = new Date(until + 5 * 3600000);
       const ds = `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`;
-      await logAdmin(env, 'pay_approve', user.id, `${pay.amount} so‘m · ${normPlan(pay.plan) === 'std' ? 'Standart' : 'IBT Pro'}${pay.promo ? ' · ' + pay.promo : ''}`);
-      await tgSend(env, user.tg_id, `To‘lovingiz tasdiqlandi. palli ${normPlan(pay.plan) === 'std' ? 'Standart' : 'IBT Pro'} tarifi ${ds} gacha faol. Omad tilaymiz!`);
+      await logAdmin(env, 'pay_approve', user.id, `${pay.amount} so‘m · ${PLAN_TITLE}`);
+      await tgSend(env, user.tg_id, `To‘lovingiz tasdiqlandi. ${PLAN_TITLE} tarifi ${ds} gacha faol. Omad tilaymiz!`);
       return json({ ok: true, premiumUntil: until });
     }
     if (body.action === 'reject') {
       await DB.prepare("UPDATE payments SET status = 'rejected', note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'")
         .bind(note, t, id)
         .run();
-      if (pay.promo) await DB.prepare('UPDATE promo_codes SET used = MAX(0, used - 1) WHERE code = ?').bind(pay.promo).run();
       await logAdmin(env, 'pay_reject', user.id, note || '');
       await tgSend(
         env,
@@ -1914,9 +1957,14 @@ async function admin(segs, request, env) {
     const user = await DB.prepare('SELECT premium_until FROM users WHERE id = ?').bind(id).first();
     if (!user) throw new HttpError(404, 'Foydalanuvchi topilmadi');
     const until = days ? Math.max(now(), user.premium_until || 0) + days * 86400000 : 0;
-    await DB.prepare('UPDATE users SET premium_until = ?, plan = ? WHERE id = ?').bind(until, normPlan(body.plan), id).run();
-    await logAdmin(env, days ? 'plan_grant' : 'plan_revoke', id, days ? `+${days} kun · ${normPlan(body.plan) === 'std' ? 'Standart' : 'IBT Pro'}` : 'tarif o‘chirildi');
+    await DB.prepare("UPDATE users SET premium_until = ?, plan = 'pro' WHERE id = ?").bind(until, id).run();
+    await logAdmin(env, days ? 'plan_grant' : 'plan_revoke', id, days ? `+${days} kun · ${PLAN_TITLE}` : 'tarif o‘chirildi');
     return json({ ok: true, premiumUntil: until });
+  }
+
+  if (route === 'GET /activity') {
+    const d = Number(new URL(request.url).searchParams.get('days'));
+    return json(await activityReport(env, [1, 7, 30, 90].includes(d) ? d : 7));
   }
 
   if (route === 'GET /users') {
@@ -1965,7 +2013,7 @@ async function admin(segs, request, env) {
       .bind(id)
       .first();
     if (!u) throw new HttpError(404, 'Foydalanuvchi topilmadi');
-    const [tests, mocks, pays, ai, svc, log] = await DB.batch([
+    const [tests, mocks, pays, ai, svc, log, act] = await DB.batch([
       DB.prepare('SELECT level, score, correct, started_at, finished_at FROM tests WHERE user_id = ? AND finished_at IS NOT NULL ORDER BY finished_at DESC LIMIT 20').bind(id),
       DB.prepare(
         `SELECT set_id, level, mode, plan, status, end_reason, started_at, finished_at,
@@ -1976,8 +2024,19 @@ async function admin(segs, request, env) {
       DB.prepare('SELECT COUNT(*) AS n, MAX(created_at) AS last FROM write_ai WHERE user_id = ?').bind(id),
       DB.prepare('SELECT offer, subdomain, status, created_at FROM service_requests WHERE user_id = ? ORDER BY id DESC LIMIT 5').bind(id),
       DB.prepare('SELECT action, detail, created_at FROM admin_log WHERE user_id = ? ORDER BY id DESC LIMIT 30').bind(id),
+      DB.prepare('SELECT screen, SUM(visits) AS visits, SUM(ms) AS ms, MAX(day) AS last FROM screen_time WHERE user_id = ? AND day >= ? GROUP BY screen').bind(id, dayStart() - 29 * 86400000),
     ]);
-    return json({ user: u, tests: tests.results, mocks: mocks.results, payments: pays.results, ai: ai.results[0], services: svc.results, log: log.results });
+    const secMap = {};
+    for (const r of act.results) {
+      const k = SCREEN_SECTION[r.screen];
+      if (!k) continue;
+      const x = (secMap[k] ||= { key: k, title: SECTIONS.find((s) => s[0] === k)[1], visits: 0, ms: 0, last: 0 });
+      x.visits += r.visits;
+      x.ms += r.ms;
+      x.last = Math.max(x.last, r.last);
+    }
+    const activity = Object.values(secMap).sort((a, b) => b.ms - a.ms);
+    return json({ user: u, tests: tests.results, mocks: mocks.results, payments: pays.results, ai: ai.results[0], services: svc.results, log: log.results, activity });
   }
 
   if (request.method === 'POST' && segs[0] === 'users' && segs.length === 3 && segs[2] === 'message') {
@@ -2025,7 +2084,7 @@ async function admin(segs, request, env) {
                 (SELECT COUNT(*) FROM users WHERE paid_months > 1) AS renewed,
                 (SELECT COUNT(*) FROM users WHERE premium_until > ?1) AS active_paid`
       ).bind(now()),
-      DB.prepare("SELECT SUM(plan = 'std') AS std, SUM(plan != 'std') AS pro FROM users WHERE premium_until > ?").bind(now()),
+      DB.prepare("SELECT 0 AS std, COUNT(*) AS pro FROM users WHERE premium_until > ?").bind(now()),
     ]);
     const series = (rows) => {
       const m = Object.fromEntries(rows.results.map((r) => [r.d, r.n || 0]));
@@ -2099,42 +2158,6 @@ async function admin(segs, request, env) {
       return json({ ok: true });
     }
     if (segs[2] === 'step') return json({ item: await broadcastStep(env, b) });
-  }
-
-  /* ---- promokodlar ---- */
-  if (route === 'GET /promos') {
-    const r = await DB.prepare(
-      `SELECT p.*, (SELECT COUNT(*) FROM payments y WHERE y.promo = p.code AND y.status = 'approved') AS paid,
-              (SELECT COALESCE(SUM(amount), 0) FROM payments y WHERE y.promo = p.code AND y.status = 'approved') AS revenue
-       FROM promo_codes p ORDER BY p.created_at DESC`
-    ).all();
-    return json({ items: r.results });
-  }
-
-  if (route === 'POST /promos') {
-    const body = await readJson(request);
-    const code = cleanCode(body.code);
-    if (code.length < 3) throw new HttpError(400, 'Promokod kamida 3 belgidan iborat bo‘lsin (lotin harf, raqam)');
-    const percent = Math.round(Number(body.percent));
-    if (!(percent >= 1 && percent <= 90)) throw new HttpError(400, 'Chegirma 1% dan 90% gacha bo‘lsin');
-    const plan = ['std', 'pro'].includes(body.plan) ? body.plan : 'any';
-    const maxUses = Math.max(0, Math.min(100000, Math.round(Number(body.maxUses) || 0)));
-    const days = Math.max(0, Math.min(366, Math.round(Number(body.days) || 0)));
-    const exists = await DB.prepare('SELECT code FROM promo_codes WHERE code = ?').bind(code).first();
-    if (exists) throw new HttpError(409, 'Bunday promokod allaqachon bor');
-    await DB.prepare('INSERT INTO promo_codes (code, percent, plan, max_uses, expires_at, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(code, percent, plan, maxUses, days ? now() + days * 86400000 : 0, cleanText(body.note, 120) || null, now())
-      .run();
-    await logAdmin(env, 'promo_create', null, `${code} · −${percent}%`);
-    return json({ ok: true, code });
-  }
-
-  if (request.method === 'POST' && segs[0] === 'promos' && segs.length === 2) {
-    const body = await readJson(request);
-    const code = cleanCode(segs[1]);
-    await DB.prepare('UPDATE promo_codes SET active = ? WHERE code = ?').bind(body.active ? 1 : 0, code).run();
-    await logAdmin(env, body.active ? 'promo_on' : 'promo_off', null, code);
-    return json({ ok: true });
   }
 
   /* ---- jurnal va sozlamalar ---- */
@@ -2229,15 +2252,11 @@ async function admin(segs, request, env) {
     const cur = await getSettings(env, true);
     const stmts = [];
     if (body.prices) {
-      const p = {};
-      for (const k of ['std', 'pro', 'proIg']) {
-        const v = Math.round(Number(body.prices[k]));
-        if (!(v >= 1000 && v <= 10000000)) throw new HttpError(400, 'Narx 1 000 so‘mdan katta bo‘lsin');
-        p[k] = v;
-      }
-      if (p.proIg > p.pro) throw new HttpError(400, 'Instagram chegirmali narx IBT Pro narxidan katta bo‘lmasin');
+      const v = Math.round(Number(body.prices.one));
+      if (!(v >= 1000 && v <= 10000000)) throw new HttpError(400, 'Narx 1 000 so‘mdan katta bo‘lsin');
+      const p = { one: v };
       stmts.push(DB.prepare("INSERT INTO settings (key, value) VALUES ('prices', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(p)));
-      await logAdmin(env, 'prices', null, `Standart ${cur.prices.std}→${p.std}, IBT Pro ${cur.prices.pro}→${p.pro}, IG ${cur.prices.proIg}→${p.proIg}`);
+      await logAdmin(env, 'prices', null, `${PLAN_TITLE}: ${cur.prices.one}→${p.one}`);
     }
     if (typeof body.reminders === 'boolean') {
       stmts.push(DB.prepare("INSERT INTO settings (key, value) VALUES ('reminders', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(body.reminders ? '1' : '0'));

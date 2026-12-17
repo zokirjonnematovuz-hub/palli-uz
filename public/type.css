@@ -59,3 +59,26 @@ body:has(.ty-screen) { background: #0d0d0f; }
 @keyframes tyShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .ty-wrong s { text-decoration: none; font: 700 13px var(--font); }
 @media (prefers-reduced-motion: reduce) { .ty-input.shake { animation: none; } }
+/* Mock bosh sahifasidagi «Tez yozish» bloki */
+.tp-box { display: grid; gap: 12px; padding: 16px; border-radius: 20px; background: #0d0d0f; color: #e9e6df; }
+.tp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tp-head h2 { margin: 4px 0 0; font-size: 20px; color: #fff; }
+.tp-kick { display: inline-flex; gap: 6px; align-items: center; color: #f3c56f; font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.tp-kick .ty-ic { width: 16px; height: 16px; }
+.tp-go { min-height: 44px; padding: 0 18px; border-radius: 12px; background: #f3c56f; color: #111; font-weight: 900; flex: none; }
+.tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tp-grid > div { min-width: 0; }
+.tp-h { margin: 0 0 6px; font-size: 13px; font-weight: 800; }
+.tp-h.up { color: #f3c56f; } .tp-h.down { color: #8d8d97; }
+.tp-col { display: grid; gap: 6px; } .tp-col .skeleton { height: 40px; border-radius: 10px; background: #17171a; }
+.tp-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; border-radius: 12px; background: #17171a; min-width: 0; }
+.tp-row.me { box-shadow: inset 0 0 0 1.5px #f3c56f; }
+.tp-rk { width: 16px; flex: none; text-align: center; font-weight: 900; color: #8d8d97; font-variant-numeric: tabular-nums; }
+.tp-anon { width: 30px; height: 30px; flex: none; border-radius: 50%; background: #222227; color: #5d5d66; display: inline-flex; align-items: center; justify-content: center; }
+.tp-anon .ty-ic { width: 16px; height: 16px; }
+.tp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.tp-wpm { flex: none; font-weight: 900; color: #f3c56f; font-variant-numeric: tabular-nums; } .tp-wpm small { margin-left: 2px; font-size: 10px; color: #8d8d97; }
+.tp-col:nth-child(2) .tp-wpm, .tp-grid > div:last-child .tp-wpm { color: #c9c6bf; }
+.tp-empty { margin: 0; padding: 10px; border-radius: 12px; background: #17171a; color: #8d8d97; font-size: 13px; }
+.tp-me { margin: 0; color: #8d8d97; font-size: 13.5px; } .tp-me b { color: #f3c56f; }
+@media (max-width: 420px) { .tp-grid { grid-template-columns: 1fr; } }

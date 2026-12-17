@@ -55,15 +55,17 @@ Tarixiy tafsilotlar `README.md` (birinchi sozlash) va `MOCK_HOLAT.md` (mock/tari
 - **So‘z kartochkalari** (`cards.js`, `cards.css`, `src/cards.js`; «So‘z» bo‘limining tepasida): barcha 2703 so‘z osondan qiyinga (초급 → 중급 → 고급, daraja ichida kitob tartibi). Kartani bosish — aylanib tarjimasi chiqadi; chapga surish yoki ✕ — «Bilmayman», o‘ngga surish yoki ✓ — «Bilaman», ↩ — oxirgi kartani qaytarish (50 tagacha). Kompyuterda: bo‘sh joy, ←, →, Z. Rejimlar: yangi so‘zlar (keyingi ko‘rilmagan so‘zdan davom etadi), «Bilmaganlarni takrorlash», «Bilganlarni tekshirish». «Mening so‘zlarim» ekrani — ikki qoziq ro‘yxati, so‘zni qo‘lda boshqa qoziqqa o‘tkazish mumkin. Ma’lumot: `card_marks` (user_id, word_id, known), API: `GET /cards?mode=new|bad|good&limit=&skip=`, `POST /cards/mark {id, known: true|false|null}`. Reytingga ta’sir qilmaydi.
 - **쓰기 · matn** (`write*.js`). Premium foydalanuvchilarga Workers AI tahlil qiladi (`/write/ai`).
 - **Xizmatlar/arizalar** (`services.js`).
-- **Tariflar:**
-  - **Bepul**, **Standart**, **IBT Pro**.
-  - Narxlar admin → Sozlamalar’da o‘zgartiriladi (`settings.prices`).
-  - Instagram chegirmasi bor; promokod bilan qo‘shilmaydi, arzonrog‘i olinadi.
+- **Tarif (2026-12-18 dan bitta):**
+  - **Palli Pro** — yagona pullik tarif, 15 000 so‘m / 30 kun (ichki nomi `pro`). Hamma pullik imkoniyatlar shunda: cheklovsiz mock va IBT rejimi, 쓰기, tahlil, AI ustoz, AI talaffuz bahosi.
+  - Narx admin → Sozlamalar’da (`settings.prices.one`, boshlang‘ichi `PRICES.one` — `src/mock.js`). Eski `std`/`pro`/`proIg` narxlari e’tiborga olinmaydi.
+  - **Promokod va Instagram chegirmasi yo‘q** (API, to‘lov sahifasi va admin bo‘limi olib tashlandi; `promo_codes` jadvali bazada qoldi).
+  - Eski Standart obunachilari ham muddati tugaguncha Palli Pro imkoniyatlarini oladi (`planOf` → faqat `pro` yoki `free`).
+  - **Qo‘llab-quvvatlash** — tarif emas: foydalanuvchi istalgan summani (minimal yo‘q) kartaga o‘tkazib chek yuboradi (`x-kind: donate`, `x-amount`). `payments.plan = 'donate'`; tasdiqlanganda tarif ochilmaydi, rahmat xabari boradi.
+  - «Qo‘shimcha tariflar» (xizmatlar) kartasi bosh sahifadan olib tashlandi; `services.js` va admin «Arizalar» kodda qoldi.
 - **To‘lov jarayoni:**
   1. Foydalanuvchi kartaga to‘laydi va chek rasmini yuboradi.
   2. Admin chekni tasdiqlaydi.
   3. Tarif 30 kunga ochiladi va foydalanuvchiga Telegram xabari boradi.
-  - Promokod maydoni bor.
   - Yangi chek kelganda admin Telegram’iga xabar ketadi (`ADMIN_CHAT_ID`).
 - **Kirish:**
   - Telegram ichida — avtomatik.
@@ -266,3 +268,9 @@ Deploydan keyin tekshirish: `curl -s "https://palli.uz/admin?q=$RANDOM"`. Edge y
 - **12-17:**
   - Loyiha GitHub’ga ulandi: yopiq repo `zokirjonnematovuz-hub/palli-uz` (`main`). `.gitignore` da `.dev.vars*`, `.claude/settings.local.json` va `reyting_hammasi.*` (foydalanuvchilarning ismlari) bor. Repo ochiq qilinmasin: unda pullik mock javoblari (`data/mocks`) bor.
   - Admin → Foydalanuvchilar: ro‘yxat endi ID bo‘yicha tartibli (yangi ro‘yxatdan o‘tganlar tepada). Qo‘shimcha saralash: eski ro‘yxatdan o‘tganlar, oxirgi kirganlar, ko‘p test ishlaganlar; tanlov `localStorage` (`palli.admin.usersSort`) da saqlanadi.
+- **12-18:**
+  - Tariflar bitta qilindi: **Palli Pro, 15 000 so‘m**, promokodsiz; qo‘shimcha «Qo‘llab-quvvatlash» to‘lovi (istalgan summa). Tafsilot — 2-bo‘lim, «Tarif».
+  - Mock bosh sahifasining tepasiga **«Tez yozish · shu hafta»** bloki qo‘yildi: eng tez 3 talik (ism bilan) va eng sekin 3 talik (ismsiz, o‘zi bo‘lsa «Siz»); pastki uchlik kamida 4 ishtirokchida chiqadi. API: `GET /type/podium?period=week|day`. Kod: `type.js` → `podium()`, `type.css` (`.tp-*`).
+  - **Faollik statistikasi:** `app.js` dagi `Track` har ekranda o‘tkazilgan faol vaqtni yig‘adi (ilova ko‘rinib turgan va oxirgi 3 daqiqada teginilgan vaqt), daqiqada bir marta va yopilishda `POST /api/track` ga yuboradi. Jadval `screen_time` (migratsiya 0015): kun × foydalanuvchi × ekran → ochilishlar va ms. Server faqat ma’lum ekranlarni qabul qiladi, bir yuborishda ekran boshiga ≤ 15 daqiqa.
+  - Admin → **Faollik** (`GET /admin/activity?days=1|7|30|90`): bo‘limlar vaqt bo‘yicha tartibda, kirganlar soni, ochilishlar, kishi boshiga vaqt, ekranlar kesimi, kunlik faollar grafigi va «umuman ochilmagan bo‘limlar». Foydalanuvchi kartochkasida — oxirgi 30 kundagi bo‘limlari.
+  - Admin grafiklaridagi sana yozuvi «2026-» bo‘lib kesilardi → endi «dd.mm».

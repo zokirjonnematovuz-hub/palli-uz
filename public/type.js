@@ -446,6 +446,35 @@ export function installType(c) {
     return h('div.ty-chart-box', h('div.ty-chart-head', h('span', 'Tezlik o‘zgarishi'), h('span', `o‘rtacha ${Math.round(avg)} WPM`)), svg, h('div.ty-chart-ax', h('span', '1-so‘z'), h('span', `${N}-so‘z`)));
   }
 
+  // Mock bosh sahifasidagi blok: shu haftaning eng tez 3 tasi (ism bilan) va eng sekin 3 tasi (ismsiz)
+  function podium() {
+    const topEl = h('div.tp-col', h('div.skeleton'), h('div.skeleton'));
+    const botEl = h('div.tp-col', h('div.skeleton'), h('div.skeleton'));
+    const meEl = h('p.tp-me');
+    const line = (it, named) =>
+      h(
+        'div.tp-row',
+        { class: it.isMe ? 'me' : '' },
+        h('span.tp-rk', it.rank),
+        named ? avatar(it, 30) : h('span.tp-anon', ti('kb')),
+        h('b.tp-name', named ? it.name : it.isMe ? 'Siz' : 'Ishtirokchi'),
+        h('span.tp-wpm', Math.round(it.wpm), h('small', 'WPM'))
+      );
+    api('/type/podium?period=week')
+      .then((d) => {
+        put(topEl, d.top.length ? d.top.map((x) => line(x, true)) : h('p.tp-empty', 'Bu hafta hali hech kim yo‘q — birinchi bo‘ling!'));
+        put(botEl, d.bottom.length ? d.bottom.map((x) => line(x, false)) : h('p.tp-empty', 'Kamida 4 kishi qatnashganda chiqadi'));
+        put(meEl, d.me ? ['Sizning o‘rningiz: ', h('b', `${d.me.rank}-o‘rin`), ` / ${d.total} · ${Math.round(d.me.wpm)} WPM`] : 'Siz bu hafta hali yozmadingiz.');
+      })
+      .catch(() => put(topEl, h('p.tp-empty', 'Reytingni yuklab bo‘lmadi')));
+    return h(
+      'section.tp-box',
+      h('div.tp-head', h('div', h('span.tp-kick', ti('kb'), 'Tez yozish · shu hafta'), h('h2', 'Kim eng tez yozadi?')), h('button.tp-go', { onclick: () => go('type') }, 'Boshlash')),
+      h('div.tp-grid', h('div', h('h3.tp-h.up', 'Eng tez 3 talik'), topEl), h('div', h('h3.tp-h.down', 'Eng sekin 3 talik'), botEl)),
+      meEl
+    );
+  }
+
   const SCREENS = new Set(['type', 'typeDone']);
   function back() {
     go('games');
@@ -454,5 +483,5 @@ export function installType(c) {
     if (next === 'type' || next === 'typeDone') return;
     stopTick();
   }
-  return { SCREENS, back, leave };
+  return { SCREENS, back, leave, podium };
 }

@@ -1,8 +1,8 @@
 // palli — Yozish mashg'uloti (쓰기 연습)
 // Bepul: mavzular, avtomatik (qoidaga asoslangan) tekshiruv, namuna javob, xatolar asosida mashqlar.
 // Premium: AI ustoz to'liq tahlili (server, Workers AI).
-import { LEVELS, TASKS, DRILLS } from "/write-data.js?v=202612171808";
-import { analyze, checkBlank, makeDrills, markSegments, countChars } from "/write-check.js?v=202612171808";
+import { LEVELS, TASKS, DRILLS } from "/write-data.js?v=202612171810";
+import { analyze, checkBlank, makeDrills, markSegments, countChars } from "/write-check.js?v=202612171810";
 
 const WI = {
   pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
@@ -79,7 +79,7 @@ export function installWrite(c) {
       h(
         'div.wr-plan',
         h('div', icon('ok'), h('span', 'Bepul: avtomatik tekshiruv, namuna javob, mashqlar')),
-        h('div', icon('spark'), h('span', h('b', 'IBT Pro: '), 'AI ustoz har bir xatoni tushuntiradi va matningizni to‘liq tuzatadi'))
+        h('div', icon('spark'), h('span', h('b', 'Palli Pro: '), 'AI ustoz har bir xatoni tushuntiradi va matningizni to‘liq tuzatadi'))
       ),
       tabs,
       list,
@@ -334,13 +334,13 @@ export function installWrite(c) {
     return h('details.wr-box.wr-model', h('summary.wr-box-h', icon('star'), h('b', 'Namuna javob'), h('small', 'ochish')), h('div.wr-model-text.ko', t.model));
   }
 
-  /* ---------------- AI ustoz (IBT Pro) ---------------- */
+  /* ---------------- AI ustoz (Palli Pro) ---------------- */
   function aiBox(t, text) {
     const pro = state.user?.plan === 'pro';
     if (!pro) {
       return h(
         'div.mk-lock.wr-ai-lock',
-        h('div.mk-lock-head', icon('spark'), h('b', 'AI ustoz tahlili — IBT Pro tarifida')),
+        h('div.mk-lock-head', icon('spark'), h('b', 'AI ustoz tahlili — Palli Pro tarifida')),
         h(
           'ul',
           [
@@ -350,7 +350,7 @@ export function installWrite(c) {
             'Aynan sizning xatolaringiz asosida yangi topshiriqlar',
           ].map((x) => h('li', icon('ok'), x))
         ),
-        h('button.btn.btn-rose.btn-block', { onclick: () => go('pay', { plan: 'pro' }) }, icon('shield'), 'IBT Pro’ni ochish'),
+        h('button.btn.btn-rose.btn-block', { onclick: () => go('pay') }, icon('shield'), 'Palli Pro’ni ochish'),
         h('small.faint', 'Avtomatik tekshiruv, namuna javob va mashqlar bepul qoladi.')
       );
     }
@@ -375,7 +375,7 @@ export function installWrite(c) {
         });
     };
     box.append(
-      h('div.wr-box-h', icon('spark'), h('b', 'AI ustoz tahlili'), h('span.wr-cnt', h('i.tip', 'IBT Pro'))),
+      h('div.wr-box-h', icon('spark'), h('b', 'AI ustoz tahlili'), h('span.wr-cnt', h('i.tip', 'Palli Pro'))),
       h('p.muted', 'Grammatika, so‘z tanlovi va mazmunni chuqur tekshiradi, har bir xatoni o‘zbekcha tushuntiradi va matningizni to‘liq tuzatadi.'),
       h('button.btn.btn-rose.btn-block', { onclick: start }, icon('spark'), 'AI bilan tahlil qilish')
     );

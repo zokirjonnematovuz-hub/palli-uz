@@ -10,7 +10,8 @@ const IBT_READY_GROUP_MS = 9000; // bitta audioga ikki savol bo'lsa
 const IBT_ANSWER_MS = 15000; // audio tugagach javob belgilash vaqti (풀이)
 const IBT_GRID_CLOSE_S = 30; // 전체 문제 oynasi shuncha soniyada o'zi yopiladi (haqiqiy IBT'dagidek)
 const PLAY_NOTE = 'Haqiqiy imtihonda audio 1 marta eshittiriladi. Bu tayyorgarlik bo‘lgani uchun sizga 2-imkoniyat beriladi.';
-const PLAN_NAME = { free: 'Bepul', std: 'Standart', pro: 'IBT Pro' };
+const PRO = 'Palli Pro'; // yagona pullik tarif
+const PRO_FEATS = ['Cheklovsiz mock: oddiy va haqiqiy IBT rejimi', 'Yozish (쓰기) bo‘limi va AI bahosi', 'Har bir savol tahlili, zaif turlar va vaqt', 'Yozishda AI ustoz tahlili', 'Tingla–Yoz–Gapir: AI talaffuzingizni baholaydi', 'Ovoz va klaviatura tekshiruvi'];
 const KB_TARGET = '한국어능력시험';
 const CUTS = { 1: '1급 — 80 ball · 2급 — 140 ball', 2: '3급 — 120 · 4급 — 150 · 5급 — 190 · 6급 — 230 ball' };
 
@@ -30,7 +31,7 @@ const MI = {
 };
 
 export function installMock(c) {
-  const { h, icon, ICONS, api, go, Screens, state, toast, haptic, confirm2, openSheet, closeSheet, IN_TG, tg, relogin, Sound, avatar, openProfile, bottomNav, servicesTeaser } = c;
+  const { h, icon, ICONS, api, go, Screens, state, toast, haptic, confirm2, openSheet, closeSheet, IN_TG, tg, relogin, Sound, avatar, openProfile, bottomNav, servicesTeaser, typePodium } = c;
   Object.assign(ICONS, MI);
 
   let EX = null; // joriy imtihon holati
@@ -78,6 +79,7 @@ export function installMock(c) {
     return h(
       'div.screen.with-nav.mk-home',
       h('div.topbar', h('img.brand-logo', { src: '/img/logo.png', alt: 'palli' }), h('button.me-btn', { 'aria-label': 'Profil', onclick: openProfile }, avatar(user, 40))),
+      typePodium?.(),
       body,
       bottomNav('mock')
     );
@@ -103,7 +105,7 @@ export function installMock(c) {
     if (outOfFree) out.push(planCard(d));
     out.push(h('div.mk-sets', d.sets.map((s) => setCard(s, d))));
     if (!outOfFree) out.push(planCard(d));
-    if (servicesTeaser) out.push(servicesTeaser());
+    // «Qo‘shimcha tariflar» (xizmatlar) olib tashlandi: saytda faqat bitta tarif — Palli Pro
     if (d.history.length) {
       out.push(h('div.section-head', h('h2', icon('exam'), 'Natijalaringiz')));
       out.push(h('div.list', d.history.map(histRow)));
@@ -116,16 +118,8 @@ export function installMock(c) {
       return h(
         'div.mk-plan.on',
         h('div.mk-plan-ic', icon('shield')),
-        h('div', h('b', 'IBT Pro faol'), h('span', `${fmtDate(d.premiumUntil)} gacha · IBT rejimi, cheklovsiz mock, yozish bo‘limi, tahlil, AI ustoz va AI talaffuz bahosi`)),
+        h('div', h('b', `${PRO} faol`), h('span', `${fmtDate(d.premiumUntil)} gacha · hamma imkoniyatlar ochiq`)),
         h('button.link', { onclick: () => go('pay') }, 'Uzaytirish')
-      );
-    }
-    if (d.plan === 'std') {
-      return h(
-        'div.mk-plan.on',
-        h('div.mk-plan-ic', icon('shield')),
-        h('div', h('b', 'Standart faol'), h('span', `${fmtDate(d.premiumUntil)} gacha · cheklovsiz mock, yozish bo‘limi va tahlil`)),
-        h('button.link', { onclick: () => go('pay', { plan: 'pro' }) }, 'IBT Pro’ga o‘tish')
       );
     }
     return h(
@@ -137,10 +131,10 @@ export function installMock(c) {
       ),
       h(
         'div.mk-plan-btns',
-        h('button.btn.btn-outline', { onclick: () => go('pay', { plan: 'std' }) }, h('b', 'Standart'), h('small', `${som(d.prices.std)} so‘m/oy`)),
-        h('button.btn.btn-primary', { onclick: () => go('pay', { plan: 'pro' }) }, h('b', 'IBT Pro'), h('small', `${som(d.prices.pro)} so‘m/oy`))
+        h('button.btn.btn-primary', { onclick: () => go('pay') }, h('b', PRO), h('small', `${som(d.price)} so‘m/oy`)),
+        h('button.btn.btn-outline', { onclick: () => go('pay', { kind: 'donate' }) }, h('b', 'Qo‘llab-quvvatlash'), h('small', 'istalgan summa'))
       ),
-      h('small.mk-plan-note', 'Standart: cheklovsiz mock, yozish (쓰기), tahlil, ovoz va klaviatura tekshiruvi. IBT Pro: bularning hammasi + haqiqiy IBT rejimi, AI ustoz va «Tingla–Yoz–Gapir»da AI talaffuz bahosi.')
+      h('small.mk-plan-note', `${PRO}: cheklovsiz mock va IBT rejimi, yozish (쓰기), tahlil, AI ustoz va «Tingla–Yoz–Gapir»da AI talaffuz bahosi — hammasi bitta tarifda.`)
     );
   }
 
@@ -157,17 +151,17 @@ export function installMock(c) {
         'div.mk-secs',
         s.sections.map((x) => {
           const locked = x.premium && !d.premium;
-          return h('div.mk-sec', { class: locked ? 'lock' : '' }, h('b.ko', x.ko), h('span', `${x.n} ta savol`), h('span', `${x.minutes} daqiqa`), locked ? h('small', icon('lock'), 'Standart') : null);
+          return h('div.mk-sec', { class: locked ? 'lock' : '' }, h('b.ko', x.ko), h('span', `${x.n} ta savol`), h('span', `${x.minutes} daqiqa`), locked ? h('small', icon('lock'), PRO) : null);
         })
       ),
       h('div.mk-set-foot', h('span', `Jami ${minutes} daqiqa · ${s.level === 1 ? 200 : 300} ball`)),
       h(
         'div.mk-set-btns',
-        h('button.btn.btn-ghost.mk-go', { onclick: () => (blocked ? go('pay', { plan: 'std' }) : go('mockIntro', { set: s, mode: 'std' })) }, blocked ? h('span', 'Oddiy mock', h('small', 'Standart tarif')) : 'Oddiy mock', icon('arrow')),
+        h('button.btn.btn-ghost.mk-go', { onclick: () => (blocked ? go('pay') : go('mockIntro', { set: s, mode: 'std' })) }, blocked ? h('span', 'Oddiy mock', h('small', PRO)) : 'Oddiy mock', icon('arrow')),
         h(
           'button.btn.btn-primary.mk-go.ibt',
-          { onclick: () => (ibtOk ? go('mockIntro', { set: s, mode: 'ibt' }) : go('pay', { plan: 'pro' })) },
-          h('span', 'IBT rejimi', d.plan !== 'pro' ? h('small', d.ibtTrial ? '1 marta bepul' : 'IBT Pro') : null),
+          { onclick: () => (ibtOk ? go('mockIntro', { set: s, mode: 'ibt' }) : go('pay')) },
+          h('span', 'IBT rejimi', d.plan !== 'pro' ? h('small', d.ibtTrial ? '1 marta bepul' : PRO) : null),
           icon(ibtOk ? 'arrow' : 'lock')
         )
       )
@@ -193,7 +187,7 @@ export function installMock(c) {
     const d = HOME || { premium: false, plan: 'free', freeLeft: 0, freePerMonth: 1 };
     const ibt = mode === 'ibt';
     const secs = set.sections.filter((x) => d.premium || !x.premium);
-    // 2-paket (ovoz va klaviatura tekshiruvi): Standart, IBT Pro va IBT rejimida
+    // Ovoz va klaviatura tekshiruvi: Palli Pro va IBT rejimida
     const withCheck = ibt || d.plan !== 'free';
     let agree = false;
     let startBtn, checkEl;
@@ -227,7 +221,7 @@ export function installMock(c) {
         secs.map((x) => h('div', h('b.ko', SEC_KO[x.key]), h('span', x.uz), h('small', `${x.n} savol · ${x.minutes} daq`)))
       ),
       !d.premium && set.sections.some((x) => x.premium)
-        ? h('div.mk-info', icon('lock'), h('span', 'Yozish (쓰기) bo‘limi Standart va IBT Pro tariflarida. Hozir tinglash va o‘qish bo‘limlarini topshirasiz.'))
+        ? h('div.mk-info', icon('lock'), h('span', `Yozish (쓰기) bo‘limi ${PRO} tarifida. Hozir tinglash va o‘qish bo‘limlarini topshirasiz.`))
         : null,
       h('h2.mk-h2', 'Imtihon qoidalari'),
       h(
@@ -440,7 +434,7 @@ export function installMock(c) {
     } catch (e) {
       if (e.status === 401) return relogin();
       toast(e.message, 4000);
-      if (e.status === 402) return go('pay', { plan: mode === 'ibt' ? 'pro' : 'std' });
+      if (e.status === 402) return go('pay');
       btn.disabled = false;
       btn.replaceChildren('Imtihonni boshlash', icon('arrow'));
     }
@@ -1427,9 +1421,9 @@ export function installMock(c) {
     const feats = ['To‘g‘ri javob va sizning javobingiz', 'Audio matni va o‘qish matni', 'Zaif savol turlari tahlili', 'Har bir bo‘limga sarflangan vaqt', 'Yozish (쓰기) bo‘limi, AI bahosi va namuna javoblar', 'Cheklovsiz mock imtihonlar'];
     return h(
       'div.mk-lock',
-      h('div.mk-lock-head', icon('lock'), h('b', 'Batafsil tahlil — Standart va IBT Pro tariflarida')),
+      h('div.mk-lock-head', icon('lock'), h('b', `Batafsil tahlil — ${PRO} tarifida`)),
       h('ul', feats.map((f) => h('li', icon('ok'), f))),
-      h('button.btn.btn-rose.btn-block', { onclick: () => go('pay', { plan: 'std' }) }, `Standart · ${som(HOME?.prices?.std || 14000)} so‘m/oy`),
+      h('button.btn.btn-rose.btn-block', { onclick: () => go('pay') }, `${PRO} · ${som(HOME?.price || 15000)} so‘m/oy`),
       h('small.faint', 'To‘lov tasdiqlangach, shu imtihon tahlili ham ochiladi.')
     );
   }
@@ -1499,101 +1493,66 @@ export function installMock(c) {
   }
 
   /* ================= To'lov ================= */
-  Screens.pay = ({ plan } = {}) => {
+  // Bitta tarif — Palli Pro (narx serverda) — va qo‘llab-quvvatlash (summani foydalanuvchi yozadi)
+  Screens.pay = ({ kind } = {}) => {
     const body = h('div.mk-body', skel(2));
     const load = () =>
       api('/pay/info')
-        .then((d) => body.replaceChildren(...payContent(d, load, plan)))
+        .then((d) => body.replaceChildren(...payContent(d, load, kind === 'donate' ? 'donate' : 'pro')))
         .catch((e) => fail(body, e, load));
     load();
-    return h('div.screen.mk-pay', subTop('palli tariflari'), body);
+    return h('div.screen.mk-pay', subTop('To‘lov'), body);
   };
 
   function payContent(d, reload, want) {
     const out = [];
-    let sel = want === 'std' || want === 'pro' ? want : d.plan === 'std' ? 'std' : 'pro';
+    let sel = want;
+    let priceEl, cardNote, amountWrap, amountInput;
+    const amountNow = () => (sel === 'donate' ? Math.floor(Number(String(amountInput?.value || '').replace(/\D/g, ''))) || 0 : d.price);
     if (d.premium) {
       out.push(
-        h(
-          'div.mk-plan.on',
-          h('div.mk-plan-ic', icon('shield')),
-          h('div', h('b', `${PLAN_NAME[d.plan]} faol`), h('span', `${fmtDate(d.premiumUntil)} gacha. To‘lov qilsangiz, muddat yana 30 kunga uzayadi.`))
-        )
+        h('div.mk-plan.on', h('div.mk-plan-ic', icon('shield')), h('div', h('b', `${PRO} faol`), h('span', `${fmtDate(d.premiumUntil)} gacha. To‘lov qilsangiz, muddat yana 30 kunga uzayadi.`)))
       );
     }
-    const FEATS = {
-      std: ['Cheklovsiz oddiy mock', 'Yozish (쓰기) bo‘limi', 'Har bir savol tahlili', 'Zaif turlar va vaqt tahlili', 'Ovoz va klaviatura tekshiruvi', 'Gaplarni kartochka bilan tartiblash'],
-      pro: ['Standart’dagi hamma narsa', 'Haqiqiy IBT rejimi: avtomatik tinglash (대기 → 듣기 → 풀이)', '전체 문제 oynasi va 답안 제출 ekrani', 'IBT ko‘rinishidagi ekran va koreyscha tugmalar', 'Yozishda AI ustoz tahlili', 'Tingla–Yoz–Gapir: AI talaffuzingizni baholaydi'],
-    };
-    let priceEl, cardNote, promoInput, promoMsg;
-    let promo = null; // { code, plan, price, percent }
-    const igPct = Math.round((1 - d.list.proIg / d.list.pro) * 100);
-    const priceNow = () => (promo && promo.plan === sel ? promo.price : d.prices[sel]);
-    const planBtn = (k) =>
-      h(
-        'button.pay-plan',
-        { class: sel === k ? 'on' : '', 'data-k': k, onclick: () => pickPlan(k) },
-        h('div.pay-plan-top', h('b', PLAN_NAME[k]), h('span', h('b', som(d.prices[k])), ' so‘m/oy')),
-        h('ul', FEATS[k].map((f) => h('li', icon('ok'), f)))
-      );
-    const plans = h('div.pay-plans', planBtn('std'), planBtn('pro'));
-    function pickPlan(k) {
+    const opt = (k, title, right, sub) =>
+      h('button.pay-plan', { class: sel === k ? 'on' : '', 'data-k': k, onclick: () => pick(k) }, h('div.pay-plan-top', h('b', title), h('span', right)), sub);
+    const plans = h(
+      'div.pay-plans',
+      opt('pro', PRO, [h('b', som(d.price)), ' so‘m/oy'], h('ul', PRO_FEATS.map((f) => h('li', icon('ok'), f)))),
+      opt('donate', 'Qo‘llab-quvvatlash', 'istalgan summa', h('p.pay-plan-sub', 'Bu tarif emas. palli’ni rivojlantirishga xohlagancha hissa qo‘shishingiz mumkin, minimal summa yo‘q.'))
+    );
+    function pick(k) {
       sel = k;
       haptic('tap');
       [...plans.children].forEach((b) => b.classList.toggle('on', b.dataset.k === k));
       paintPrice();
-      if (promo && promo.plan !== k) applyPromo(true);
-    }
-    async function applyPromo(silent) {
-      const code = promoInput.value.trim();
-      promoMsg.className = 'faint';
-      if (!code) {
-        promo = null;
-        promoMsg.textContent = '';
-        return paintPrice();
-      }
-      if (!silent) promoMsg.textContent = 'Tekshirilmoqda…';
-      try {
-        const r = await api(`/pay/promo?code=${encodeURIComponent(code)}&plan=${sel}`);
-        promo = r.better ? r : null;
-        promoMsg.className = r.better ? 'ok-text' : 'faint';
-        promoMsg.textContent = r.better ? `${r.code} promokodi qo‘llandi: −${r.percent}%` : 'Sizdagi chegirma bu promokoddan ham foydaliroq, shuning uchun narx o‘zgarmadi.';
-      } catch (e) {
-        promo = null;
-        promoMsg.className = 'form-error';
-        promoMsg.textContent = e.message;
-      }
-      paintPrice();
     }
     const paintPrice = () => {
+      const donate = sel === 'donate';
+      if (amountWrap) amountWrap.hidden = !donate;
       priceEl?.replaceChildren(
-        h('small', `${PLAN_NAME[sel]} · 30 kun`),
-        h('div', promo && promo.plan === sel ? h('s.mk-old', som(d.prices[sel])) : null, h('b', som(priceNow())), h('span', ' so‘m')),
-        h('p', promo && promo.plan === sel ? `${promo.code} promokodi bilan −${promo.percent}% chegirma.` : sel === 'pro' ? (d.igFollow ? `Instagram obunachisi chegirmasi (−${igPct}%) qo‘llandi.` : `Instagram’da sahifamizga obuna bo‘lsangiz — ${som(d.list.proIg)} so‘m (−${igPct}%).`) : 'To‘lovdan oldin oddiy mockni oyiga 1 marta bepul sinab ko‘rishingiz mumkin.')
+        ...(donate
+          ? [h('small', 'Qo‘llab-quvvatlash'), h('div', h('b', amountNow() ? som(amountNow()) : '—'), h('span', ' so‘m')), h('p', 'Rahmat! Bu to‘lov hech qanday tarifni ochmaydi.')]
+          : [h('small', `${PRO} · 30 kun`), h('div', h('b', som(d.price)), h('span', ' so‘m')), h('p', 'Hamma imkoniyatlar bitta tarifda. Bepul: oyiga 1 ta oddiy mock va IBT rejimini 1 marta sinab ko‘rish.')])
       );
-      if (cardNote) cardNote.textContent = `Aynan ${som(priceNow())} so‘m o‘tkazing va to‘lov chekining rasmini (skrinshot) saqlab qo‘ying.`;
+      if (cardNote) cardNote.textContent = donate ? 'O‘zingiz xohlagan summani o‘tkazing va chek rasmini (skrinshot) saqlab qo‘ying.' : `Aynan ${som(d.price)} so‘m o‘tkazing va to‘lov chekining rasmini (skrinshot) saqlab qo‘ying.`;
+      if (sendBtn) sendBtn.disabled = !file || (donate && !amountNow());
     };
-    out.push(h('h2.mk-h2', 'Tarifni tanlang'), plans);
-    out.push(h('div.mk-price', { ref: (el) => (priceEl = el) }));
+    out.push(plans);
     out.push(
       h(
-        'div.field.pay-promo',
-        h('label', 'Promokod (bo‘lsa)'),
-        h(
-          'div.pay-promo-row',
-          h('input.input', { ref: (el) => (promoInput = el), placeholder: 'Masalan: TOPIK20', maxlength: 24, autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', onkeydown: (e) => e.key === 'Enter' && applyPromo() }),
-          h('button.btn.btn-ghost', { onclick: () => applyPromo() }, 'Qo‘llash')
-        ),
-        h('small', { ref: (el) => (promoMsg = el), role: 'status' })
+        'div.field',
+        { ref: (el) => (amountWrap = el), hidden: sel !== 'donate' },
+        h('label', 'Summa (so‘m)'),
+        h('input.input', { ref: (el) => (amountInput = el), inputmode: 'numeric', placeholder: 'Masalan: 5 000', maxlength: 12, oninput: (e) => { const n = e.target.value.replace(/\D/g, ''); e.target.value = n ? som(Number(n)) : ''; paintPrice(); } })
       )
     );
-    paintPrice();
-    out.push(h('p.note', 'Bepul: oyiga 1 ta oddiy mock (tinglash va o‘qish) va IBT rejimini 1 marta sinab ko‘rish.'));
+    out.push(h('div.mk-price', { ref: (el) => (priceEl = el) }));
 
     const last = d.last;
     if (last && last.status === 'pending') {
       out.push(
-        h('div.mk-status', h('span.spin'), h('div', h('b', 'To‘lovingiz tekshirilmoqda'), h('span', `${PLAN_NAME[last.plan] || ''} · ${som(last.amount)} so‘m · ${fmtDate(last.created_at)}. Tasdiqlangach Telegram orqali xabar beramiz (odatda bir necha soat ichida).`)))
+        h('div.mk-status', h('span.spin'), h('div', h('b', 'To‘lovingiz tekshirilmoqda'), h('span', `${PRO} · ${som(last.amount)} so‘m · ${fmtDate(last.created_at)}. Tasdiqlangach Telegram orqali xabar beramiz (odatda bir necha soat ichida).`)))
       );
       out.push(h('button.btn.btn-ghost.btn-block', { onclick: reload }, icon('retry'), 'Holatni yangilash'));
       return out;
@@ -1630,14 +1589,13 @@ export function installMock(c) {
         )
       );
       out.push(h('p.note', { ref: (el) => (cardNote = el) }));
-      paintPrice();
     } else {
       out.push(h('div.mk-info', icon('warn'), h('span', 'To‘lov rekvizitlari tez orada qo‘shiladi. Hozircha bizga Telegram orqali yozing.')));
     }
 
-    // 2-qadam: chek va Instagram
+    // 2-qadam: chek
     let file = null;
-    let preview, igInput, sendBtn, errEl;
+    let preview, sendBtn, errEl;
     const pickInput = h('input', {
       type: 'file',
       accept: 'image/*',
@@ -1648,21 +1606,13 @@ export function installMock(c) {
         const url = URL.createObjectURL(file);
         preview.replaceChildren(h('img', { src: url, alt: 'Chek' }));
         preview.classList.add('has');
-        sendBtn.disabled = false;
+        paintPrice();
       },
     });
     out.push(h('h2.mk-h2', '2. Chek rasmini yuklang'));
     out.push(
       h('button.mk-upload', { ref: (el) => (preview = el), onclick: () => pickInput.click() }, icon('image', 'ic-lg'), h('span', 'Chek rasmini tanlash')),
       pickInput
-    );
-    out.push(
-      h(
-        'div.field',
-        h('label', 'Instagram username (chegirma uchun, ixtiyoriy)'),
-        h('div.input-wrap', h('span.at', '@'), h('input.input', { ref: (el) => (igInput = el), placeholder: 'instagram_username', maxlength: 30, autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' })),
-        h('small.faint', `Sahifamizga obuna bo‘lganingizni tekshirib, IBT Pro tarifiga −${igPct}% chegirma beramiz.`)
-      )
     );
     out.push(h('div.form-error', { ref: (el) => (errEl = el), role: 'alert' }));
     out.push(
@@ -1673,15 +1623,18 @@ export function installMock(c) {
           disabled: true,
           onclick: async () => {
             if (!file) return;
+            const donate = sel === 'donate';
+            if (donate && !amountNow()) return (errEl.textContent = 'Summani kiriting');
             errEl.textContent = '';
             sendBtn.disabled = true;
             sendBtn.replaceChildren(h('span.spin'), 'Yuborilmoqda…');
             try {
               const blob = await compressImage(file);
-              await api('/pay/submit', { method: 'POST', body: blob, raw: true, contentType: 'image/jpeg', headers: { 'x-ig': igInput.value.trim(), 'x-plan': sel, 'x-promo': promo && promo.plan === sel ? promo.code : '' } });
+              await api('/pay/submit', { method: 'POST', body: blob, raw: true, contentType: 'image/jpeg', headers: donate ? { 'x-kind': 'donate', 'x-amount': String(amountNow()) } : {} });
               haptic('success');
-              toast('Chek yuborildi. Tasdiqlangach xabar beramiz!', 4000);
-              reload();
+              toast(donate ? 'Rahmat! Chek yuborildi.' : 'Chek yuborildi. Tasdiqlangach xabar beramiz!', 4000);
+              if (donate) go('mock');
+              else reload();
             } catch (e) {
               if (e.status === 401) return relogin();
               errEl.textContent = e.message;
@@ -1693,7 +1646,8 @@ export function installMock(c) {
         'Chekni yuborish'
       )
     );
-    out.push(h('p.note', '3. Admin chekni tekshiradi. Tasdiqlangach tanlangan tarif darhol ochiladi va 30 kun amal qiladi.'));
+    out.push(h('p.note', '3. Admin chekni tekshiradi. Tarif uchun to‘lov tasdiqlangach Palli Pro darhol ochiladi va 30 kun amal qiladi.'));
+    paintPrice();
     return out;
   }
 

@@ -1,12 +1,12 @@
 // palli — Mock TOPIK va TOPIK I / TOPIK II so'z testi (Telegram Mini App + oddiy brauzer)
-import { installMock } from "/mock.js?v=202612171808";
-import { installWrite } from "/write.js?v=202612171808";
-import { installServices } from "/services.js?v=202612171808";
-import { installHand, KB, KB_SHIFT, compose } from "/hand.js?v=202612171808";
-import { installGame } from "/game.js?v=202612171808";
-import { installType } from "/type.js?v=202612171808";
-import { installCards } from "/cards.js?v=202612171808";
-import { installListen } from "/listen.js?v=202612171808";
+import { installMock } from "/mock.js?v=202612171810";
+import { installWrite } from "/write.js?v=202612171810";
+import { installServices } from "/services.js?v=202612171810";
+import { installHand, KB, KB_SHIFT, compose } from "/hand.js?v=202612171810";
+import { installGame } from "/game.js?v=202612171810";
+import { installType } from "/type.js?v=202612171810";
+import { installCards } from "/cards.js?v=202612171810";
+import { installListen } from "/listen.js?v=202612171810";
 const tg = window.Telegram?.WebApp;
 const IN_TG = !!(tg && tg.initData);
 const $app = document.getElementById('app');
@@ -269,6 +269,48 @@ function speakBtn(id, ko, cls = '') {
   return h(`button.icon-btn${cls ? '.' + cls : ''}`, { 'aria-label': 'Eshitish', onclick: (e) => { e.stopPropagation(); Sound.play(id, ko); } }, icon('speaker'));
 }
 
+/* ================= Faollik statistikasi ================= */
+// Har bir ekranda qancha vaqt o‘tkazilgani: ilova ko‘rinib turgan va foydalanuvchi oxirgi 3 daqiqada
+// biror narsaga tegingan vaqtgina hisoblanadi. Ma’lumot daqiqada bir marta va ilova yopilayotganda yuboriladi.
+const Track = (() => {
+  const IDLE_MS = 3 * 60 * 1000;
+  const SKIP = new Set(['loading', 'error', 'welcome']);
+  let cur = null;
+  let lastTick = Date.now();
+  let lastInput = Date.now();
+  let buf = {};
+  const slot = (s) => (buf[s] ||= { v: 0, ms: 0 });
+  function tick() {
+    const t = Date.now();
+    const dt = t - lastTick;
+    lastTick = t;
+    if (!cur || document.visibilityState !== 'visible' || t - lastInput > IDLE_MS) return;
+    slot(cur).ms += Math.min(dt, 15000);
+  }
+  function flush() {
+    tick();
+    const items = Object.entries(buf).filter(([, x]) => x.v || x.ms >= 1000).map(([s, x]) => ({ s, v: x.v, ms: Math.round(x.ms) }));
+    buf = {};
+    if (!items.length || !state.token) return;
+    fetch('/api/track', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', authorization: `Bearer ${state.token}` }, body: JSON.stringify({ items }) }).catch(() => {});
+  }
+  function enter(screen) {
+    tick();
+    cur = SKIP.has(screen) ? null : screen;
+    if (cur) slot(cur).v += 1;
+  }
+  const poke = () => (lastInput = Date.now());
+  for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll']) addEventListener(ev, poke, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush();
+    else (lastTick = Date.now()), poke();
+  });
+  addEventListener('pagehide', flush);
+  setInterval(tick, 5000);
+  setInterval(flush, 60000);
+  return { enter };
+})();
+
 /* ================= Navigatsiya ================= */
 
 const BACK_SCREENS = new Set(['quiz', 'result', 'leaderboard', 'games']);
@@ -288,6 +330,7 @@ function go(screen, opts = {}) {
   Cards?.leave(screen);
   Listen?.leave(screen);
   state.screen = screen;
+  Track.enter(screen);
   stopTimer();
   closeSheet();
   const view = Screens[screen](opts);
@@ -1260,7 +1303,7 @@ async function boot() {
 }
 
 const Svc = installServices({ h, icon, ICONS, api, go, Screens, state, toast, haptic, relogin });
-Mock = installMock({ h, icon, ICONS, api, go, Screens, state, toast, haptic, confirm2, openSheet, closeSheet, IN_TG, tg, relogin, Sound, avatar, openProfile, bottomNav, servicesTeaser: Svc.servicesTeaser });
+Mock = installMock({ h, icon, ICONS, api, go, Screens, state, toast, haptic, confirm2, openSheet, closeSheet, IN_TG, tg, relogin, Sound, avatar, openProfile, bottomNav, servicesTeaser: Svc.servicesTeaser, typePodium: () => Typing?.podium?.() });
 Write = installWrite({ h, icon, ICONS, api, go, Screens, state, toast, haptic, relogin, avatar, openProfile, bottomNav, writeTabs: (a) => Hand?.writeTabs(a) });
 Hand = installHand({ h, icon, ICONS, api, go, Screens, state, toast, haptic, bottomNav, Sound, IN_TG, tg, paintChrome, noSoundText });
 Game = installGame({ h, icon, ICONS, api, go, Screens, state, toast, haptic, bottomNav, avatar, IN_TG });

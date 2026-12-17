@@ -63,8 +63,9 @@ const dur = (a, b) => (a && b ? `${Math.round((b - a) / 1000)} s` : '—');
 const fmtDay = (ts) => new Date(ts).toLocaleDateString('uz-UZ', { timeZone: 'Asia/Tashkent' });
 const handle = (u) => (u.handle ? `${u.platform === 'ig' ? 'IG' : 'TG'} @${u.handle}` : '—');
 const som = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-const PLAN = { std: 'Standart', pro: 'IBT Pro', free: 'Bepul' };
-const planOf = (u) => (u.premium_until > Date.now() ? (u.plan === 'std' ? 'std' : 'pro') : 'free');
+// Yagona tarif — Palli Pro; eski Standart va IBT Pro yozuvlari ham shu nom bilan ko‘rsatiladi
+const PLAN = { std: 'Palli Pro', pro: 'Palli Pro', free: 'Bepul', donate: 'Qo‘llab-quvvatlash' };
+const planOf = (u) => (u.premium_until > Date.now() ? 'pro' : 'free');
 const planTag = (u) => {
   const p = planOf(u);
   return p === 'free' ? h('span.tag', 'Bepul') : h('span.tag.ok', `${PLAN[p]} · ${fmtDay(u.premium_until)} gacha`);
@@ -124,8 +125,8 @@ function sheet(title, ...kids) {
 
 // Bo'limlar guruhlab: [kalit, nomi, ikonka]
 const NAV = [
-  ['Asosiy', [['home', 'Statistika', 'chart'], ['payments', 'To‘lovlar', 'card'], ['users', 'Foydalanuvchilar', 'users']]],
-  ['Marketing', [['broadcast', 'Xabar yuborish', 'send'], ['promos', 'Promokodlar', 'tag']]],
+  ['Asosiy', [['home', 'Statistika', 'chart'], ['activity', 'Faollik', 'clock'], ['payments', 'To‘lovlar', 'card'], ['users', 'Foydalanuvchilar', 'users']]],
+  ['Marketing', [['broadcast', 'Xabar yuborish', 'send']]],
   ['Kontent', [['lessons', 'Audio darslar', 'video']]],
   ['Ma’lumotlar', [['tests', 'Testlar', 'list'], ['services', 'Arizalar', 'inbox'], ['log', 'Jurnal', 'clock']]],
   ['Tizim', [['settings', 'Sozlamalar', 'gear']]],
@@ -216,7 +217,7 @@ async function dashboard() {
   };
   const logout = () => { setMenu(false); sessionStorage.removeItem(KEY); pass = ''; login(); };
   const paintBody = () => {
-    const f = { home: viewHome, users: viewUsers, payments: viewPayments, broadcast: viewBroadcast, promos: viewPromos, lessons: viewLessons, tests: viewTests, services: viewServices, log: viewLog, settings: viewSettings }[tab] || viewHome;
+    const f = { home: viewHome, activity: viewActivity, users: viewUsers, payments: viewPayments, broadcast: viewBroadcast, lessons: viewLessons, tests: viewTests, services: viewServices, log: viewLog, settings: viewSettings }[tab] || viewHome;
     body.replaceChildren(f());
   };
   window.__repaint = () => { paintNav(); paintBody(); };
@@ -299,7 +300,7 @@ function statsView(d, setDays) {
         funnelRow('Mock boshlagan', f.mocked, f.users),
         funnelRow('Kamida 1 marta to‘lagan', f.paid, f.users),
         funnelRow('Qayta to‘lagan', f.renewed, f.paid),
-        h('p.small-note', `Hozir faol obuna: ${f.active_paid} (Standart ${d.plans?.std || 0}, IBT Pro ${d.plans?.pro || 0}). Bot orqali xabar yetadigan: ${f.reachable} / ${f.tg} Telegram foydalanuvchi.`)
+        h('p.small-note', `Hozir faol obuna (Palli Pro): ${f.active_paid}. Bot orqali xabar yetadigan: ${f.reachable} / ${f.tg} Telegram foydalanuvchi.`)
       ),
       h(
         'div.panel',
@@ -340,7 +341,7 @@ function barChart(title, arr, start, fmtVal, total) {
   });
   [0, Math.floor(n / 2), n - 1].forEach((i, k) => {
     const t = svg('text', { x: k === 0 ? 0 : k === 2 ? W : (i + 0.5) * slot, y: H - 4, class: 'lbl', 'text-anchor': k === 0 ? 'start' : k === 2 ? 'end' : 'middle' });
-    t.textContent = fmtDay(dayTs(i)).slice(0, 5);
+    t.textContent = new Date(dayTs(i)).toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit' });
     s.append(t);
   });
   const mx = svg('text', { x: 2, y: padT + 10, class: 'lbl' });
@@ -453,7 +454,7 @@ const ACTION = {
 function userCard(d, reload, sh) {
   const u = d.user;
   const p = planOf(u);
-  let msg, withApp, days, planSel;
+  let msg, withApp, days;
   const send = async (btn) => {
     const text = msg.value.trim();
     if (text.length < 2) return toast('Xabar matnini yozing');
@@ -472,9 +473,9 @@ function userCard(d, reload, sh) {
   const setPlan = async (n) => {
     const nDays = n === 0 ? 0 : Number(days.value);
     if (n !== 0 && !(nDays > 0)) return toast('Kunlar sonini kiriting');
-    if (!confirm(n === 0 ? `${u.name}: tarif o‘chirilsinmi?` : `${u.name}: ${PLAN[planSel.value]} tarifiga ${nDays} kun qo‘shilsinmi?`)) return;
+    if (!confirm(n === 0 ? `${u.name}: tarif o‘chirilsinmi?` : `${u.name}: Palli Pro tarifiga ${nDays} kun qo‘shilsinmi?`)) return;
     try {
-      await api(`/users/${u.id}/premium`, { method: 'POST', body: { days: nDays, plan: planSel.value } });
+      await api(`/users/${u.id}/premium`, { method: 'POST', body: { days: nDays } });
       toast('Saqlandi');
       reload();
       refreshUsers();
@@ -530,7 +531,7 @@ function userCard(d, reload, sh) {
         h('p.small-note', p === 'free' ? 'Hozir bepul foydalanuvchi.' : `${PLAN[p]} — ${fmt(u.premium_until)} gacha.`),
         h(
           'div.inline',
-          h('select.input', { ref: (el) => (planSel = el) }, h('option', { value: 'std', selected: u.plan === 'std' ? '' : null }, 'Standart'), h('option', { value: 'pro', selected: u.plan !== 'std' ? '' : null }, 'IBT Pro')),
+          h('b', 'Palli Pro'),
           h('input.input', { type: 'number', min: 1, max: 366, value: '30', ref: (el) => (days = el), style: 'max-width:90px' }),
           h('span.muted', 'kun')
         ),
@@ -539,9 +540,13 @@ function userCard(d, reload, sh) {
         h('button.btn.btn-ghost', { onclick: toggleBlock }, u.blocked ? 'Reytingga qaytarish' : 'Reytingdan yashirish')
       )
     ),
+    h('h3.sec-title', 'Faollik (oxirgi 30 kun)'),
+    d.activity?.length
+      ? tbl(['Bo‘lim', 'Ochilgan', 'Vaqt', 'Oxirgi marta'], d.activity.map((x) => h('tr', h('td', x.title), h('td.num', x.visits), h('td.num', actDur(x.ms)), h('td', fmtDay(x.last)))))
+      : empty('Ma’lumot yo‘q'),
     h('h3.sec-title', 'To‘lovlar'),
     d.payments.length
-      ? tbl(['Vaqt', 'Tarif', 'Summa', 'Promokod', 'Holat', 'Izoh'], d.payments.map((x) => h('tr', h('td', fmt(x.created_at)), h('td', PLAN[x.plan] || x.plan), h('td.num', `${som(x.amount)} so‘m`), h('td', x.promo || '—'), h('td', payTag(x.status)), h('td', x.note || ''))))
+      ? tbl(['Vaqt', 'Turi', 'Summa', 'Holat', 'Izoh'], d.payments.map((x) => h('tr', h('td', fmt(x.created_at)), h('td', PLAN[x.plan] || x.plan), h('td.num', `${som(x.amount)} so‘m`), h('td', payTag(x.status)), h('td', x.note || ''))))
       : empty('To‘lov yo‘q'),
     h('h3.sec-title', 'Mock imtihonlar'),
     d.mocks.length
@@ -576,16 +581,15 @@ function viewPayments() {
     slot.replaceChildren(
       rows.length
         ? tbl(
-            ['Vaqt', 'Ism', 'Username', 'Summa', 'Promokod', 'Instagram', 'To‘lovlar soni', 'Holat', 'Izoh', ''],
+            ['Vaqt', 'Ism', 'Username', 'Summa', 'Turi', 'To‘lovlar soni', 'Holat', 'Izoh', ''],
             rows.map((p) =>
               h(
                 'tr',
                 h('td', fmt(p.created_at)),
                 h('td', h('button.link-btn', { onclick: () => openUser(p.user_id) }, p.name)),
                 h('td', handle(p)),
-                h('td.num', `${som(p.amount)} so‘m`, h('br'), h('small', PLAN[p.plan] || 'IBT Pro')),
-                h('td', p.promo ? `${p.promo}` : '—', p.promo && p.base_amount ? h('br') : null, p.promo && p.base_amount ? h('small.muted', `${som(p.base_amount)} o‘rniga`) : null),
-                h('td', p.ig_handle ? `@${p.ig_handle}` : '—', p.ig_follow ? ' ✓' : ''),
+                h('td.num', `${som(p.amount)} so‘m`),
+                h('td', p.plan === 'donate' ? h('span.tag.ok', 'qo‘llab-quvvatlash') : 'Palli Pro'),
                 h('td.num', p.paid_months),
                 h('td', payTag(p.status)),
                 h('td', p.note || ''),
@@ -619,17 +623,16 @@ async function showReceipt(p) {
 }
 
 async function review(p, action) {
-  let ig = false;
   let note = '';
   if (action === 'approve') {
-    if (p.ig_handle) ig = confirm(`@${p.ig_handle} Instagram sahifamizga obuna bo‘lganmi? (OK — ha: keyingi IBT Pro to‘lovlarida chegirma)`);
-    if (!confirm(`${p.name}: ${som(p.amount)} so‘m (${PLAN[p.plan] || 'IBT Pro'}) to‘lov tasdiqlansinmi? Tarif 30 kunga ochiladi.`)) return;
+    const donate = p.plan === 'donate';
+    if (!confirm(`${p.name}: ${som(p.amount)} so‘m (${donate ? 'qo‘llab-quvvatlash' : 'Palli Pro'}) to‘lov tasdiqlansinmi? ${donate ? 'Tarif ochilmaydi, foydalanuvchiga rahmat xabari boradi.' : 'Tarif 30 kunga ochiladi.'}`)) return;
   } else {
     note = prompt('Rad etish sababi (foydalanuvchiga yuboriladi):', 'Chek ma’lumotlari mos kelmadi') ?? null;
     if (note === null) return;
   }
   try {
-    await api(`/payments/${p.id}`, { method: 'POST', body: { action, ig, note } });
+    await api(`/payments/${p.id}`, { method: 'POST', body: { action, note } });
     toast(action === 'approve' ? 'Tasdiqlandi — foydalanuvchiga xabar yuborildi' : 'Rad etildi');
     dashboard();
   } catch (e) {
@@ -777,82 +780,6 @@ async function cancelBroadcast(b) {
     toast(e.message);
   }
 }
-
-/* ================= promokodlar ================= */
-
-function viewPromos() {
-  const wrap = h('div.stack', loading());
-  const load = () => api('/promos').then((d) => wrap.replaceChildren(...promoView(d.items, load))).catch((e) => wrap.replaceChildren(empty(e.message)));
-  load();
-  return wrap;
-}
-
-function promoView(items, reload) {
-  let code, pct, plan, uses, days, note;
-  const create = async (b) => {
-    b.disabled = true;
-    try {
-      await api('/promos', { method: 'POST', body: { code: code.value, percent: Number(pct.value), plan: plan.value, maxUses: Number(uses.value), days: Number(days.value), note: note.value } });
-      toast('Promokod yaratildi');
-      reload();
-    } catch (e) {
-      toast(e.message);
-      b.disabled = false;
-    }
-  };
-  const toggle = async (p) => {
-    try {
-      await api(`/promos/${encodeURIComponent(p.code)}`, { method: 'POST', body: { active: !p.active } });
-      reload();
-    } catch (e) {
-      toast(e.message);
-    }
-  };
-  const status = (p) => {
-    if (!p.active) return h('span.tag.bad', 'o‘chirilgan');
-    if (p.expires_at && p.expires_at < Date.now()) return h('span.tag.bad', 'muddati tugagan');
-    if (p.max_uses && p.used >= p.max_uses) return h('span.tag.bad', 'limit tugagan');
-    return h('span.tag.ok', 'faol');
-  };
-  return [
-    h(
-      'div.panel.stack',
-      h('h3.sec-title', 'Yangi promokod'),
-      h(
-        'div.form-grid',
-        h('div.field', h('label', 'Kod'), h('input.input', { ref: (el) => (code = el), placeholder: 'TOPIK20', maxlength: 24, style: 'text-transform:uppercase' })),
-        h('div.field', h('label', 'Chegirma, %'), h('input.input', { type: 'number', min: 1, max: 90, value: '20', ref: (el) => (pct = el) })),
-        h('div.field', h('label', 'Tarif'), h('select.input', { ref: (el) => (plan = el) }, h('option', { value: 'any' }, 'Ikkala tarif'), h('option', { value: 'std' }, 'Faqat Standart'), h('option', { value: 'pro' }, 'Faqat IBT Pro'))),
-        h('div.field', h('label', 'Necha marta (0 — cheklovsiz)'), h('input.input', { type: 'number', min: 0, value: '0', ref: (el) => (uses = el) })),
-        h('div.field', h('label', 'Necha kun amal qiladi (0 — muddatsiz)'), h('input.input', { type: 'number', min: 0, value: '30', ref: (el) => (days = el) })),
-        h('div.field', h('label', 'Izoh (o‘zingiz uchun)'), h('input.input', { ref: (el) => (note = el), maxlength: 120, placeholder: 'Instagram reels uchun' }))
-      ),
-      h('div.inline', h('button.btn.btn-primary', { onclick: (e) => create(e.currentTarget) }, 'Yaratish')),
-      h('p.small-note', 'Foydalanuvchi to‘lov sahifasida kodni kiritadi va narx darhol kamayadi. Promokod va Instagram chegirmasi qo‘shilmaydi: ikkalasidan arzonrog‘i olinadi.')
-    ),
-    items.length
-      ? tbl(
-          ['Kod', 'Chegirma', 'Tarif', 'Ishlatilgan', 'Tasdiqlangan to‘lov', 'Tushum', 'Muddati', 'Izoh', 'Holat', ''],
-          items.map((p) =>
-            h(
-              'tr',
-              h('td', h('b', p.code)),
-              h('td.num', `−${p.percent}%`),
-              h('td', p.plan === 'any' ? 'Ikkalasi' : PLAN[p.plan]),
-              h('td.num', p.max_uses ? `${p.used} / ${p.max_uses}` : p.used),
-              h('td.num', p.paid),
-              h('td.num', `${som(p.revenue)} so‘m`),
-              h('td', p.expires_at ? fmtDay(p.expires_at) : 'muddatsiz'),
-              h('td', p.note || ''),
-              h('td', status(p)),
-              h('td', h('button.small-btn', { class: p.active ? 'danger' : '', onclick: () => toggle(p) }, p.active ? 'O‘chirish' : 'Yoqish'))
-            )
-          )
-        )
-      : empty('Hozircha promokod yo‘q'),
-  ];
-}
-
 
 /* ================= «Tingla–Yoz–Gapir»: audio darslar ================= */
 
@@ -1243,18 +1170,85 @@ function viewLog() {
   return wrap;
 }
 
+/* ================= faollik: qaysi bo‘limda qancha vaqt ================= */
+
+const SCREEN_NAME = {
+  mock: 'Bosh sahifa', mockIntro: 'Qoidalar', mockCheck: 'Ovoz/klaviatura tekshiruvi', exam: 'Imtihon', mockResult: 'Natija', mockAbandoned: 'Bekor qilingan',
+  type: 'Yozish', typeDone: 'Natija', hand: 'Xarita', handDo: 'Mashq', handDone: 'Natija', write: 'Bo‘lim', writeTask: 'Topshiriq', writeResult: 'Natija',
+  cards: 'Kartochkalar', cardsList: 'Mening so‘zlarim', game: 'Boshlash', gamePlay: 'O‘yin', gameOver: 'Natija', games: 'O‘yinlar ro‘yxati',
+  home: 'Daraja tanlash', quiz: 'Test', result: 'Natija', leaderboard: 'Reyting', listen: 'Darslar', listenPlay: 'Dars', listenDone: 'Natija', services: 'Xizmatlar', pay: 'To‘lov',
+};
+const actDur = (ms) => {
+  const m = Math.round((ms || 0) / 60000);
+  if (!ms) return '0';
+  if (m < 1) return `${Math.max(1, Math.round(ms / 1000))} soniya`;
+  if (m < 60) return `${m} daqiqa`;
+  return `${Math.floor(m / 60)} soat ${m % 60} daq`;
+};
+
+function viewActivity() {
+  let days = Number(sessionStorage.getItem('palli.admin.actDays')) || 7;
+  const wrap = h('div.stack', loading());
+  const load = () => {
+    wrap.replaceChildren(loading());
+    api(`/activity?days=${days}`)
+      .then((d) => wrap.replaceChildren(...activityView(d, (n) => { days = n; sessionStorage.setItem('palli.admin.actDays', n); load(); })))
+      .catch((e) => wrap.replaceChildren(empty(e.message)));
+  };
+  load();
+  return wrap;
+}
+
+function activityView(d, setDays) {
+  const used = d.sections.filter((s) => s.users > 0);
+  const unused = d.sections.filter((s) => s.users === 0);
+  const maxMs = Math.max(1, ...used.map((s) => s.ms));
+  const share = (ms) => (d.ms ? Math.round((ms * 100) / d.ms) : 0);
+  const series = Array.from({ length: d.days }, (_, i) => d.daily.find((x) => x.day === d.since + i * 86400000)?.users || 0);
+  const secRow = (s) =>
+    h(
+      'details.act-row',
+      h(
+        'summary',
+        h('div.act-name', h('b', s.title), h('small.muted', `${s.users} kishi · ${s.visits} marta ochilgan · kishi boshiga ${actDur(s.users ? s.ms / s.users : 0)}`)),
+        h('div.act-bar', h('i', { style: `width:${Math.max(2, (s.ms * 100) / maxMs)}%` })),
+        h('div.act-val', h('b', actDur(s.ms)), h('small.muted', `${share(s.ms)}%`))
+      ),
+      tbl(
+        ['Ekran', 'Kirganlar', 'Ochilgan', 'Vaqt', 'Kishi boshiga'],
+        s.screens.map((x) => h('tr', { class: x.users ? '' : 'muted' }, h('td', SCREEN_NAME[x.screen] || x.screen), h('td.num', x.users), h('td.num', x.visits), h('td.num', actDur(x.ms)), h('td.num', actDur(x.users ? x.ms / x.users : 0))))
+      )
+    );
+  return [
+    h('div.row-between', h('h3.sec-title', d.days === 1 ? 'Bugun' : `Oxirgi ${d.days} kun`), h('div.chips.small', [1, 7, 30, 90].map((n) => h('button', { class: d.days === n ? 'on' : '', onclick: () => setDays(n) }, n === 1 ? 'Bugun' : `${n} kun`)))),
+    h(
+      'div.cards',
+      stat('Faol foydalanuvchilar', d.users, 'kamida bitta bo‘limni ochgan'),
+      stat('Jami faol vaqt', actDur(d.ms)),
+      stat('Kishi boshiga', actDur(d.users ? d.ms / d.users : 0), 'shu davrda o‘rtacha'),
+      stat('Ishlatilmagan bo‘limlar', unused.length, `${d.sections.length} tadan`)
+    ),
+    d.days > 1 ? barChart('Faol foydalanuvchilar (kuniga)', series, d.since, (v) => `${v} kishi`, `eng ko‘pi ${Math.max(0, ...series)}`) : null,
+    h('div.panel', h('h3.sec-title', 'Bo‘limlar — eng ko‘p vaqt o‘tkaziladigandan boshlab'), used.length ? h('div.act-list', used.map(secRow)) : empty('Bu davrda ma’lumot yo‘q. Statistika yangi versiya joylangandan keyin yig‘ila boshlaydi.')),
+    unused.length
+      ? h('div.panel', h('h3.sec-title', 'Umuman ochilmagan bo‘limlar'), h('div.tags', unused.map((s) => h('span.tag.bad', s.title))), h('p.small-note', 'Bu bo‘limlarga shu davrda hech kim kirmagan: ularni ko‘zga ko‘rinadigan joyga chiqarish, soddalashtirish yoki olib tashlash haqida o‘ylab ko‘ring.'))
+      : null,
+    h('p.small-note', 'Vaqt faqat ilova ochiq turgan va foydalanuvchi oxirgi 3 daqiqada ekranga tekkan paytda hisoblanadi. Kirmagan (ro‘yxatdan o‘tmagan) mehmonlar hisobga olinmaydi.'),
+  ].filter(Boolean);
+}
+
 /* ================= sozlamalar ================= */
 
 function viewSettings() {
   const wrap = h('div.stack', loading());
   Promise.all([api('/settings'), api('/bot').catch(() => null)])
     .then(([s, bot]) => {
-      let std, pro, ig, rem;
+      let one, rem;
       const save = async (b) => {
-        if (!confirm(`Yangi narxlar: Standart ${som(std.value)}, IBT Pro ${som(pro.value)}, Instagram chegirmali IBT Pro ${som(ig.value)} so‘m. Saqlansinmi? Kutilayotgan to‘lovlar eski narxda qoladi.`)) return;
+        if (!confirm(`Palli Pro yangi narxi: ${som(one.value)} so‘m. Saqlansinmi? Kutilayotgan to‘lovlar eski narxda qoladi.`)) return;
         b.disabled = true;
         try {
-          await api('/settings', { method: 'POST', body: { prices: { std: Number(std.value), pro: Number(pro.value), proIg: Number(ig.value) } } });
+          await api('/settings', { method: 'POST', body: { prices: { one: Number(one.value) } } });
           toast('Narxlar saqlandi');
         } catch (e) {
           toast(e.message);
@@ -1276,12 +1270,10 @@ function viewSettings() {
           'div.grid2',
           h(
             'div.panel.stack',
-            h('h3.sec-title', 'Narxlar (30 kun, so‘m)'),
-            h('div.field', h('label', 'Standart'), h('input.input', { type: 'number', min: 1000, step: 500, value: String(s.prices.std), ref: (el) => (std = el) })),
-            h('div.field', h('label', 'IBT Pro'), h('input.input', { type: 'number', min: 1000, step: 500, value: String(s.prices.pro), ref: (el) => (pro = el) })),
-            h('div.field', h('label', 'IBT Pro — Instagram obunachisiga'), h('input.input', { type: 'number', min: 1000, step: 500, value: String(s.prices.proIg), ref: (el) => (ig = el) })),
+            h('h3.sec-title', 'Narx (30 kun, so‘m)'),
+            h('div.field', h('label', 'Palli Pro — yagona tarif'), h('input.input', { type: 'number', min: 1000, step: 500, value: String(s.prices.one), ref: (el) => (one = el) })),
             h('div.inline', h('button.btn.btn-primary', { onclick: (e) => save(e.currentTarget) }, 'Saqlash')),
-            h('p.small-note', `Boshlang‘ich narxlar: ${som(s.defaults.std)} / ${som(s.defaults.pro)} / ${som(s.defaults.proIg)} so‘m. Yangi narx ilovada bir daqiqa ichida ko‘rinadi.`)
+            h('p.small-note', `Boshlang‘ich narx: ${som(s.defaults.one)} so‘m. Promokod va chegirma yo‘q. Qo‘llab-quvvatlash to‘lovida summani foydalanuvchi o‘zi yozadi. Yangi narx ilovada bir daqiqa ichida ko‘rinadi.`)
           ),
           h(
             'div.panel.stack',

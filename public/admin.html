@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
-  <link rel="stylesheet" href="/app.css?v=202612171808">
+  <link rel="stylesheet" href="/app.css?v=202612171810">
   <style>
     #app { max-width: 1320px; padding: 0 20px 40px; }
     .screen { gap: 20px; }
@@ -60,6 +60,17 @@
     .funnel-row { display: grid; grid-template-columns: 170px 1fr 48px 44px; gap: 10px; align-items: center; font-size: 14px; }
     .funnel-bar { height: 10px; border-radius: 99px; background: var(--card-3); overflow: hidden; }
     .funnel-bar i { display: block; height: 100%; background: var(--blue); border-radius: 99px; }
+    .act-list { display: grid; gap: 6px; }
+    .act-row { border-radius: 12px; background: var(--card-2, rgba(255,255,255,.03)); }
+    .act-row > summary { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; cursor: pointer; list-style: none; }
+    .act-row > summary::-webkit-details-marker { display: none; }
+    .act-row[open] > summary { border-bottom: 1px solid var(--line); }
+    .act-row .tbl-wrap { padding: 8px 12px 12px; }
+    .act-name { display: grid; min-width: 0; } .act-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .act-bar { height: 10px; border-radius: 99px; background: var(--card-3); overflow: hidden; } .act-bar i { display: block; height: 100%; background: var(--blue); border-radius: 99px; }
+    .act-val { display: grid; justify-items: end; text-align: right; white-space: nowrap; }
+    tr.muted td { opacity: .5; }
+    @media (max-width: 640px) { .act-row > summary { grid-template-columns: minmax(0, 1fr) auto; } .act-bar { grid-column: 1 / -1; grid-row: 2; } }
     .funnel-row b { text-align: right; font-variant-numeric: tabular-nums; }
     .funnel-row small { color: var(--muted); text-align: right; }
     .small-note { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
@@ -175,6 +186,6 @@
 <body>
   <main id="app"></main>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/admin.js?v=202612171808"></script>
+  <script type="module" src="/admin.js?v=202612171810"></script>
 </body>
 </html>
