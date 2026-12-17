@@ -60,7 +60,8 @@ Tarixiy tafsilotlar `README.md` (birinchi sozlash) va `MOCK_HOLAT.md` (mock/tari
   - Narx admin → Sozlamalar’da (`settings.prices.one`, boshlang‘ichi `PRICES.one` — `src/mock.js`). Eski `std`/`pro`/`proIg` narxlari e’tiborga olinmaydi.
   - **Promokod va Instagram chegirmasi yo‘q** (API, to‘lov sahifasi va admin bo‘limi olib tashlandi; `promo_codes` jadvali bazada qoldi).
   - Eski Standart obunachilari ham muddati tugaguncha Palli Pro imkoniyatlarini oladi (`planOf` → faqat `pro` yoki `free`).
-  - **Qo‘llab-quvvatlash** — tarif emas: foydalanuvchi istalgan summani (minimal yo‘q) kartaga o‘tkazib chek yuboradi (`x-kind: donate`, `x-amount`). `payments.plan = 'donate'`; tasdiqlanganda tarif ochilmaydi, rahmat xabari boradi.
+  - **Istalgan summa** (oldingi nomi «Qo‘llab-quvvatlash»): foydalanuvchi istalgan summani (minimal yo‘q) o‘tkazib chek yuboradi (`x-kind: donate`, `x-amount`), `payments.plan = 'donate'`. Tasdiqlanganda Palli Pro **summaga qarab** ochiladi: kunlar = summa × 30 / narx, kamida 1 kun (`donateDays`).
+  - **Bepul: har bo‘limda oyiga 2 ta urinish** (`FREE_PER_MONTH = 2`). Hisob `free_uses` jadvalida (migratsiya 0016), mock — `mock_attempts` bo‘yicha (oddiy va IBT birga). Server yozadi: `test/start` (quiz), `type/start`, `game/start`, `mock/start`, `write/ai` (writeai); brauzer bo‘limlari boshida `POST /free/use {section: hand|cards|listen|write}`. AI talaffuz — shu oy bepul dars ochilgan bo‘lsa ishlaydi. Tugaganda 402 `{code:'limit', section, title}` → `api()` to‘lov oynasini ochadi (`openPaywall`, «4 juft qora ko‘z» hazili bilan). Javobdagi `_free.left` bo‘yicha «yana N ta bepul urinish qoldi» toast chiqadi.
   - «Qo‘shimcha tariflar» (xizmatlar) kartasi bosh sahifadan olib tashlandi; `services.js` va admin «Arizalar» kodda qoldi.
 - **To‘lov jarayoni:**
   1. Foydalanuvchi kartaga to‘laydi va chek rasmini yuboradi.
@@ -274,3 +275,5 @@ Deploydan keyin tekshirish: `curl -s "https://palli.uz/admin?q=$RANDOM"`. Edge y
   - **Faollik statistikasi:** `app.js` dagi `Track` har ekranda o‘tkazilgan faol vaqtni yig‘adi (ilova ko‘rinib turgan va oxirgi 3 daqiqada teginilgan vaqt), daqiqada bir marta va yopilishda `POST /api/track` ga yuboradi. Jadval `screen_time` (migratsiya 0015): kun × foydalanuvchi × ekran → ochilishlar va ms. Server faqat ma’lum ekranlarni qabul qiladi, bir yuborishda ekran boshiga ≤ 15 daqiqa.
   - Admin → **Faollik** (`GET /admin/activity?days=1|7|30|90`): bo‘limlar vaqt bo‘yicha tartibda, kirganlar soni, ochilishlar, kishi boshiga vaqt, ekranlar kesimi, kunlik faollar grafigi va «umuman ochilmagan bo‘limlar». Foydalanuvchi kartochkasida — oxirgi 30 kundagi bo‘limlari.
   - Admin grafiklaridagi sana yozuvi «2026-» bo‘lib kesilardi → endi «dd.mm».
+- **12-18 (2):**
+  - Hamma bo‘limlarda oyiga 2 ta bepul urinish, keyin Palli Pro (15 000) yoki istalgan summa (summaga qarab kun). To‘lov oynasida jamoa haqida hazil: «4 kishi ishlaydi — 4 juft qora ko‘z sizga tikilib turibdi». AI ustoz va AI talaffuz endi bepulga ham (cheklov ichida) ochiq. Tafsilot — 2-bo‘lim, «Tarif».

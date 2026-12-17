@@ -2,7 +2,7 @@
 import T1_01 from '../data/mocks/t1-01.json';
 import T2_01 from '../data/mocks/t2-01.json';
 
-export const FREE_PER_MONTH = 1; // bepul foydalanuvchiga oyiga oddiy mock soni
+export const FREE_PER_MONTH = 2; // bepul foydalanuvchiga har bo‘limda oyiga urinishlar soni (mock ham)
 export const PRACTICE_PLAYS = 2; // tayyorgarlik uchun: har bir audio kamida 2 marta (haqiqiy imtihonda 1 marta)
 export const PRICES = { one: 15000 }; // yagona tarif «Palli Pro», so'm / 30 kun
 export const SECTION_GRACE_MS = 8000; // bo'lim vaqti tugaganidan keyin tarmoq uchun zaxira

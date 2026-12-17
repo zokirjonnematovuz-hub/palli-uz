@@ -248,7 +248,19 @@ function drawInk(x, strokes, scale, width, color) {
 
 /* ================= O'rnatish ================= */
 export function installHand(c) {
-  const { h, icon, ICONS, api, go, Screens, state, toast, haptic, bottomNav, Sound, IN_TG, tg, paintChrome, noSoundText } = c;
+  const { h, icon, ICONS, api, go, Screens, state, toast, haptic, bottomNav, Sound, IN_TG, tg, paintChrome, noSoundText, relogin } = c;
+
+  // Bepul urinish: oyiga 2 ta; tugagan bo‘lsa to‘lov oynasi chiqadi (api() o‘zi ochadi)
+  const freeGate = async (section) => {
+    try {
+      await api('/free/use', { method: 'POST', body: { section } });
+      return true;
+    } catch (e) {
+      if (e.status === 401) relogin?.();
+      else if (e.status !== 402) toast(e.message);
+      return false;
+    }
+  };
   const SCREENS = new Set(['handDo', 'handDone']);
   const LISTS = {};
   let S = null; // serverdagi holat: progress, todayDone, streak
@@ -466,6 +478,7 @@ export function installHand(c) {
   async function start(stage) {
     haptic?.('tap');
     try {
+      if (!(await freeGate('hand'))) return;
       if (!S) await loadState();
       const items = await itemsOf(stage.key);
       const { pos, set } = pickSet(stage, items);

@@ -18,6 +18,18 @@ const SWIPE_PX = 96; // shundan uzoq surilsa — qoziqqa tushadi
 export function installCards(c) {
   const { h, api, go, Screens, state, toast, haptic, Sound, relogin } = c;
 
+  // Bepul urinish: oyiga 2 ta; tugagan bo‘lsa to‘lov oynasi chiqadi (api() o‘zi ochadi)
+  const freeGate = async (section) => {
+    try {
+      await api('/free/use', { method: 'POST', body: { section } });
+      return true;
+    } catch (e) {
+      if (e.status === 401) relogin?.();
+      else if (e.status !== 402) toast(e.message);
+      return false;
+    }
+  };
+
   const ci = (name, cls = '') => {
     const s = h(`span.cd-ic${cls ? '.' + cls : ''}`, { 'aria-hidden': 'true' });
     s.innerHTML = CI[name];
@@ -89,8 +101,13 @@ export function installCards(c) {
   }
 
   /* ---------------- mashg‘ulot ---------------- */
+  let starting = false;
   async function start(mode) {
-    if (D?.loading) return;
+    if (D?.loading || starting) return;
+    starting = true;
+    const ok = await freeGate('cards');
+    starting = false;
+    if (!ok) return;
     from = state.screen === 'games' || state.screen === 'cardsList' && from === 'games' ? 'games' : state.screen === 'home' ? 'home' : from;
     D = { mode, items: [], i: 0, hist: [], loading: true, counts: COUNTS, flipped: false, done: 0, learned: 0, ended: false };
     go('cards');

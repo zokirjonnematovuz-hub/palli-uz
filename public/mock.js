@@ -126,13 +126,13 @@ export function installMock(c) {
       'div.mk-plan',
       h(
         'div.mk-plan-head',
-        h('div', h('b', 'Bepul tarif'), h('span', d.freeLeft ? 'Bu oy 1 ta mockni bepul topshirishingiz mumkin' : 'Bu oygi bepul mock ishlatildi')),
+        h('div', h('b', 'Bepul tarif'), h('span', d.freeLeft ? `Bu oy yana ${d.freeLeft} ta mockni bepul topshirishingiz mumkin (oddiy yoki IBT)` : `Bu oygi ${d.freePerMonth} ta bepul mock ishlatildi`)),
         h('div.mk-dots', Array.from({ length: d.freePerMonth }, (_, i) => h('i', { class: i < d.freePerMonth - d.freeLeft ? 'used' : '' })))
       ),
       h(
         'div.mk-plan-btns',
         h('button.btn.btn-primary', { onclick: () => go('pay') }, h('b', PRO), h('small', `${som(d.price)} so‘m/oy`)),
-        h('button.btn.btn-outline', { onclick: () => go('pay', { kind: 'donate' }) }, h('b', 'Qo‘llab-quvvatlash'), h('small', 'istalgan summa'))
+        h('button.btn.btn-outline', { onclick: () => go('pay', { kind: 'donate' }) }, h('b', 'Istalgan summa'), h('small', 'summaga qarab kun'))
       ),
       h('small.mk-plan-note', `${PRO}: cheklovsiz mock va IBT rejimi, yozish (쓰기), tahlil, AI ustoz va «Tingla–Yoz–Gapir»da AI talaffuz bahosi — hammasi bitta tarifda.`)
     );
@@ -161,7 +161,7 @@ export function installMock(c) {
         h(
           'button.btn.btn-primary.mk-go.ibt',
           { onclick: () => (ibtOk ? go('mockIntro', { set: s, mode: 'ibt' }) : go('pay')) },
-          h('span', 'IBT rejimi', d.plan !== 'pro' ? h('small', d.ibtTrial ? '1 marta bepul' : PRO) : null),
+          h('span', 'IBT rejimi', d.plan !== 'pro' ? h('small', d.ibtTrial ? 'bepul urinish' : PRO) : null),
           icon(ibtOk ? 'arrow' : 'lock')
         )
       )
@@ -206,7 +206,7 @@ export function installMock(c) {
 
     const note = ibt
       ? d.plan !== 'pro'
-        ? 'IBT rejimini 1 marta bepul sinab ko‘rasiz. Imtihon bekor qilinsa ham bu imkoniyat ishlatilgan hisoblanadi.'
+        ? `Bu oydagi ${d.freePerMonth} ta bepul mockdan biri ishlatiladi (bekor qilinsa ham).`
         : null
       : !d.premium
         ? `Bepul tarif: oyiga ${d.freePerMonth} ta mock. Bu imtihon bitta urinish hisoblanadi (bekor qilinsa ham).`
@@ -434,7 +434,7 @@ export function installMock(c) {
     } catch (e) {
       if (e.status === 401) return relogin();
       toast(e.message, 4000);
-      if (e.status === 402) return go('pay');
+      if (e.status === 402) return; // to‘lov oynasi ochilgan
       btn.disabled = false;
       btn.replaceChildren('Imtihonni boshlash', icon('arrow'));
     }
@@ -1508,6 +1508,7 @@ export function installMock(c) {
     const out = [];
     let sel = want;
     let priceEl, cardNote, amountWrap, amountInput;
+    const donateDays = (a) => Math.max(1, Math.floor((a * 30) / d.price));
     const amountNow = () => (sel === 'donate' ? Math.floor(Number(String(amountInput?.value || '').replace(/\D/g, ''))) || 0 : d.price);
     if (d.premium) {
       out.push(
@@ -1519,7 +1520,7 @@ export function installMock(c) {
     const plans = h(
       'div.pay-plans',
       opt('pro', PRO, [h('b', som(d.price)), ' so‘m/oy'], h('ul', PRO_FEATS.map((f) => h('li', icon('ok'), f)))),
-      opt('donate', 'Qo‘llab-quvvatlash', 'istalgan summa', h('p.pay-plan-sub', 'Bu tarif emas. palli’ni rivojlantirishga xohlagancha hissa qo‘shishingiz mumkin, minimal summa yo‘q.'))
+      opt('donate', 'Istalgan summa', 'minimal yo‘q', h('p.pay-plan-sub', `Xohlagan summangizni to‘lang — Palli Pro summaga qarab ochiladi: ${som(d.price)} so‘m = 30 kun, ${som(Math.round(d.price / 3))} so‘m = 10 kun. Kamida 1 kun.`))
     );
     function pick(k) {
       sel = k;
@@ -1532,8 +1533,8 @@ export function installMock(c) {
       if (amountWrap) amountWrap.hidden = !donate;
       priceEl?.replaceChildren(
         ...(donate
-          ? [h('small', 'Qo‘llab-quvvatlash'), h('div', h('b', amountNow() ? som(amountNow()) : '—'), h('span', ' so‘m')), h('p', 'Rahmat! Bu to‘lov hech qanday tarifni ochmaydi.')]
-          : [h('small', `${PRO} · 30 kun`), h('div', h('b', som(d.price)), h('span', ' so‘m')), h('p', 'Hamma imkoniyatlar bitta tarifda. Bepul: oyiga 1 ta oddiy mock va IBT rejimini 1 marta sinab ko‘rish.')])
+          ? [h('small', 'Istalgan summa'), h('div', h('b', amountNow() ? som(amountNow()) : '—'), h('span', ' so‘m')), h('p', amountNow() ? `${PRO} ${donateDays(amountNow())} kunga ochiladi. Rahmat!` : 'Summani yozing — necha kun ochilishini shu yerda ko‘rasiz.')]
+          : [h('small', `${PRO} · 30 kun`), h('div', h('b', som(d.price)), h('span', ' so‘m')), h('p', 'Hamma imkoniyatlar bitta tarifda, cheklovsiz. Bepul: har bo‘limda oyiga 2 ta urinish.')])
       );
       if (cardNote) cardNote.textContent = donate ? 'O‘zingiz xohlagan summani o‘tkazing va chek rasmini (skrinshot) saqlab qo‘ying.' : `Aynan ${som(d.price)} so‘m o‘tkazing va to‘lov chekining rasmini (skrinshot) saqlab qo‘ying.`;
       if (sendBtn) sendBtn.disabled = !file || (donate && !amountNow());
@@ -1552,7 +1553,7 @@ export function installMock(c) {
     const last = d.last;
     if (last && last.status === 'pending') {
       out.push(
-        h('div.mk-status', h('span.spin'), h('div', h('b', 'To‘lovingiz tekshirilmoqda'), h('span', `${PRO} · ${som(last.amount)} so‘m · ${fmtDate(last.created_at)}. Tasdiqlangach Telegram orqali xabar beramiz (odatda bir necha soat ichida).`)))
+        h('div.mk-status', h('span.spin'), h('div', h('b', 'To‘lovingiz tekshirilmoqda'), h('span', `${last.plan === 'donate' ? 'Istalgan summa' : PRO} · ${som(last.amount)} so‘m · ${fmtDate(last.created_at)}. Tasdiqlangach Telegram orqali xabar beramiz (odatda bir necha soat ichida).`)))
       );
       out.push(h('button.btn.btn-ghost.btn-block', { onclick: reload }, icon('retry'), 'Holatni yangilash'));
       return out;
@@ -1632,9 +1633,8 @@ export function installMock(c) {
               const blob = await compressImage(file);
               await api('/pay/submit', { method: 'POST', body: blob, raw: true, contentType: 'image/jpeg', headers: donate ? { 'x-kind': 'donate', 'x-amount': String(amountNow()) } : {} });
               haptic('success');
-              toast(donate ? 'Rahmat! Chek yuborildi.' : 'Chek yuborildi. Tasdiqlangach xabar beramiz!', 4000);
-              if (donate) go('mock');
-              else reload();
+              toast(donate ? 'Rahmat! Chek yuborildi. Tasdiqlangach Palli Pro ochiladi.' : 'Chek yuborildi. Tasdiqlangach xabar beramiz!', 4000);
+              reload();
             } catch (e) {
               if (e.status === 401) return relogin();
               errEl.textContent = e.message;
@@ -1646,7 +1646,7 @@ export function installMock(c) {
         'Chekni yuborish'
       )
     );
-    out.push(h('p.note', '3. Admin chekni tekshiradi. Tarif uchun to‘lov tasdiqlangach Palli Pro darhol ochiladi va 30 kun amal qiladi.'));
+    out.push(h('p.note', '3. Admin chekni tekshiradi. Tasdiqlangach Palli Pro darhol ochiladi: tarif — 30 kunga, istalgan summa — summaga qarab.'));
     paintPrice();
     return out;
   }

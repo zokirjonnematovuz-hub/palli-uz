@@ -303,7 +303,17 @@ export function installGame(c) {
     G = {
       mode,
       runId: null,
-      runReq: api('/game/start', { method: 'POST', body: { mode } }).then((d) => (G && (G.runId = d.id)), () => null),
+      runReq: api('/game/start', { method: 'POST', body: { mode } }).then(
+        (d) => (G && (G.runId = d.id)),
+        (e) => {
+          // Bepul urinishlar tugagan: o‘yinni to‘xtatib, to‘lov oynasini qayta ochamiz (go() oynani yopadi)
+          if (e.paywall) {
+            quit();
+            window.palliPaywall?.(e.limit);
+          }
+          return null;
+        }
+      ),
       score: 0,
       words: 0,
       lives: 3,

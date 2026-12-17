@@ -75,6 +75,18 @@ const blobToB64 = (blob) =>
 export function installListen(c) {
   const { h, api, go, Screens, state, toast, haptic, bottomNav, writeTabs, relogin, kb } = c;
 
+  // Bepul urinish: oyiga 2 ta; tugagan bo‘lsa to‘lov oynasi chiqadi (api() o‘zi ochadi)
+  const freeGate = async (section) => {
+    try {
+      await api('/free/use', { method: 'POST', body: { section } });
+      return true;
+    } catch (e) {
+      if (e.status === 401) relogin?.();
+      else if (e.status !== 402) toast(e.message);
+      return false;
+    }
+  };
+
   const vi = (name, cls = '') => {
     const s = h(`span.vd-ic${cls ? '.' + cls : ''}`, { 'aria-hidden': 'true' });
     s.innerHTML = VI[name];
@@ -138,7 +150,7 @@ export function installListen(c) {
       put(
         note,
         vi('lock'),
-        h('span', d.pro ? ['Sizda ', h('b', 'Palli Pro'), ' — har bir jumlada AI talaffuzingizni baholaydi.'] : ['Tinglash, yozish va o‘z ovozingizni eshitish — bepul. Talaffuzni AI baholashi — ', h('b', 'Palli Pro'), ' tarifida.'])
+        h('span', d.pro ? ['Sizda ', h('b', 'Palli Pro'), ' — cheklovsiz darslar, har bir jumlada AI talaffuzingizni baholaydi.'] : ['Har oy 2 ta dars bepul, AI talaffuz bahosi bilan. Cheklovsiz — ', h('b', 'Palli Pro'), ' tarifida.'])
       );
     };
 
@@ -169,6 +181,7 @@ export function installListen(c) {
   async function open(id, only = null) {
     if (P?.loading) return;
     P = { loading: true };
+    if (only == null && !(await freeGate('listen'))) return (P = null);
     go('listenPlay');
     try {
       const d = await api(`/lesson?id=${id}`);
@@ -176,7 +189,7 @@ export function installListen(c) {
       if (!v.lines.length) throw new Error('Bu darsda hali jumla yo‘q');
       const order = only || v.lines.map((_, k) => k);
       const start = only ? 0 : d.progress.finished || d.progress.pos >= v.lines.length ? 0 : d.progress.pos;
-      P = { v, pro: d.pro, order, k: start, step: 'eshit', rate: 1, played: false, res: {}, practice: !!only };
+      P = { v, pro: true, order, k: start, step: 'eshit', rate: 1, played: false, res: {}, practice: !!only };
       if (state.screen === 'listenPlay') renderPlay();
     } catch (e) {
       P = null;

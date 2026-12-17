@@ -120,6 +120,7 @@ const ICONS = {
 
 let toastTimer;
 function toast(msg, ms = 2600) {
+  if (!msg) return; // to‘lov oynasi ochilgan xatolarda matn bo‘sh bo‘ladi
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.add('show');
@@ -196,11 +197,51 @@ async function api(path, { method = 'GET', body, raw, contentType, headers } = {
   }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
+    // Bepul urinishlar tugadi: to‘lov oynasi shu yerda ochiladi, chaqiruvchi xato matnini ko‘rsatmaydi
+    if (r.status === 402 && data.code === 'limit') {
+      openPaywall(data);
+      const e = new Error('');
+      e.status = 402;
+      e.paywall = true;
+      e.limit = data;
+      throw e;
+    }
     const e = new Error(data.error || `Xatolik (${r.status})`);
     e.status = r.status;
     throw e;
   }
+  if (data._free && typeof data._free.left === 'number') {
+    const n = data._free.left;
+    setTimeout(() => toast(n ? `Bu oy shu bo‘limda yana ${n} ta bepul urinish qoldi` : 'Bu oydagi oxirgi bepul urinish. Keyingisi — Palli Pro yoki istalgan summa bilan', 3600), 400);
+  }
   return data;
+}
+
+/* Bepul urinishlar tugaganda: Palli Pro yoki istalgan summa. Jamoaning «4 juft ko‘zi» — hazil uchun. */
+function paywallEyes() {
+  const s = h('div.pw-eyes', { 'aria-hidden': 'true' });
+  s.innerHTML = [0, 1, 2, 3]
+    .map((i) => `<svg viewBox="0 0 64 64" style="--d:${i * 0.35}s"><circle cx="32" cy="32" r="30" class="pw-face f${i}"/><g class="pw-eye"><ellipse cx="22" cy="30" rx="7" ry="9" fill="#fff"/><ellipse cx="42" cy="30" rx="7" ry="9" fill="#fff"/><circle class="pw-pupil" cx="23" cy="33" r="4.5"/><circle class="pw-pupil" cx="43" cy="33" r="4.5"/></g><path d="M24 46q8 5 16 0" stroke="#2a1d1f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`)
+    .join('');
+  return s;
+}
+window.palliPaywall = (d) => openPaywall(d || {});
+function openPaywall(d) {
+  haptic('warning');
+  const price = state.config?.price || 15000;
+  const som = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  openSheet(
+    h(
+      'div.pw',
+      paywallEyes(),
+      h('h2', 'Bepul urinishlar tugadi'),
+      h('p', `«${d.title || 'Bu bo‘lim'}»da bu oy ${d.free || 2} ta bepul urinishdan foydalandingiz. Davom ettirish uchun tarifni oling yoki istalgan summani to‘lang.`),
+      h('p.pw-joke', 'palli.uz jamoasida 4 kishi ishlaydi — hozir 4 juft qora ko‘z sizga umid bilan tikilib turibdi. Har qanday summa ularni xursand qiladi 🙂'),
+      h('button.btn.btn-primary.btn-block', { onclick: () => go('pay') }, h('b', 'Palli Pro'), ` · ${som(price)} so‘m / 30 kun`),
+      h('button.btn.btn-ghost.btn-block', { onclick: () => go('pay', { kind: 'donate' }) }, 'Istalgan summa to‘lash'),
+      h('small.pw-note', 'Keyingi oyning boshida har bo‘limda yana 2 ta bepul urinish ochiladi.')
+    )
+  );
 }
 
 function setToken(t) {
@@ -1305,7 +1346,7 @@ async function boot() {
 const Svc = installServices({ h, icon, ICONS, api, go, Screens, state, toast, haptic, relogin });
 Mock = installMock({ h, icon, ICONS, api, go, Screens, state, toast, haptic, confirm2, openSheet, closeSheet, IN_TG, tg, relogin, Sound, avatar, openProfile, bottomNav, servicesTeaser: Svc.servicesTeaser, typePodium: () => Typing?.podium?.() });
 Write = installWrite({ h, icon, ICONS, api, go, Screens, state, toast, haptic, relogin, avatar, openProfile, bottomNav, writeTabs: (a) => Hand?.writeTabs(a) });
-Hand = installHand({ h, icon, ICONS, api, go, Screens, state, toast, haptic, bottomNav, Sound, IN_TG, tg, paintChrome, noSoundText });
+Hand = installHand({ h, icon, ICONS, api, go, Screens, state, toast, haptic, bottomNav, Sound, IN_TG, tg, paintChrome, noSoundText, relogin });
 Game = installGame({ h, icon, ICONS, api, go, Screens, state, toast, haptic, bottomNav, avatar, IN_TG });
 Typing = installType({ h, api, go, Screens, state, toast, haptic, bottomNav, avatar, kb: { KB, KB_SHIFT, compose } });
 Cards = installCards({ h, api, go, Screens, state, toast, haptic, Sound, relogin });

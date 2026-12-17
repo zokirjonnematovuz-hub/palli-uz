@@ -52,7 +52,7 @@ export async function onRequest(ctx) {
     if (!env.DB) throw new HttpError(500, 'DB ulanmagan');
     return await dispatch(route, segs, request, env);
   } catch (e) {
-    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    if (e instanceof HttpError) return json({ ...(e.data || {}), error: e.message }, e.status);
     console.error(e);
     return json({ error: "Serverda xatolik. Birozdan keyin qayta urinib ko'ring." }, 500);
   }
@@ -66,6 +66,8 @@ async function dispatch(route, segs, request, env) {
         appShortName: env.APP_SHORT_NAME || '',
         siteUrl: env.SITE_URL || '',
         tgLogin: (await getSettings(env)).tgLogin,
+        price: (await getSettings(env)).prices.one,
+        freePerMonth: FREE_PER_MONTH,
         audio: await hasAudioFiles(env),
         questions: QUESTIONS,
         timeLimitMs: TIME_LIMIT_MS,
@@ -87,6 +89,8 @@ async function dispatch(route, segs, request, env) {
       return getMe(request, env);
     case 'PATCH /me':
       return patchMe(request, env);
+    case 'POST /free/use':
+      return freeUseRoute(request, env);
     case 'POST /test/start':
       return startTest(request, env);
     case 'POST /test/answer':
@@ -365,6 +369,7 @@ async function startTest(request, env) {
   const body = await readJson(request);
   const level = Number(body.level);
   if (!LEVELS.includes(level)) throw new HttpError(400, "Daraja noto'g'ri");
+  const free = await useFree(env, user, 'quiz');
   const qs = buildTest(level);
   const id = randomId();
   const t = now();
@@ -374,6 +379,7 @@ async function startTest(request, env) {
     .bind(id, user.id, level, JSON.stringify(qs), t, t)
     .run();
   return json({
+    _free: free,
     testId: id,
     level,
     timeLimitMs: TIME_LIMIT_MS,
@@ -611,6 +617,7 @@ async function cardsMark(request, env) {
 async function typeStart(request, env) {
   const user = await requireUser(request, env);
   const b = await readJson(request).catch(() => ({}));
+  const free = await useFree(env, user, 'type');
   const mode = b?.mode === 'mine' ? 'mine' : 'day';
   const day = dayStart();
   const id = randomId(16);
@@ -635,7 +642,7 @@ async function typeStart(request, env) {
   }
   await env.DB.prepare('INSERT INTO type_runs (id, user_id, day, started_at, mode, words) VALUES (?, ?, ?, ?, ?, ?)').bind(id, user.id, day, now(), mode, mode === 'mine' ? JSON.stringify(words.map((w) => w.ko)) : null).run();
   const best = await env.DB.prepare('SELECT MAX(wpm) AS w FROM type_runs WHERE user_id = ? AND day = ? AND finished_at IS NOT NULL').bind(user.id, day).first();
-  return json({ id, day, mode, bad, words, best: best?.w || 0 });
+  return json({ id, day, mode, bad, words, best: best?.w || 0, _free: free });
 }
 
 // Natijani server o‘zi qayta hisoblaydi: telefon faqat yozilgan so‘zlar va vaqtni yuboradi
@@ -726,6 +733,40 @@ async function typePodium(request, env) {
   const bottom = rest.slice(-3).reverse().map((r, k) => ({ rank: all.length - k, wpm: r.wpm, isMe: r.id === uid }));
   const mine = uid ? all.findIndex((r) => r.id === uid) : -1;
   return json({ period, total: all.length, top, bottom, me: mine >= 0 ? { rank: mine + 1, wpm: all[mine].wpm } : null });
+}
+
+/* ---------------- bepul urinishlar: har bo‘limda oyiga 2 ta ---------------- */
+
+// Istalgan summa → kunlar: tarif narxi 30 kunga teng, kamida 1 kun
+const donateDays = (amount, price) => Math.max(1, Math.floor((amount * PREMIUM_DAYS) / Math.max(1, price)));
+
+const FREE_SECTIONS = {
+  quiz: 'So‘z testi', type: 'Tez yozish', game: 'So‘z ovchisi', hand: 'So‘z yozish', cards: 'So‘z kartochkalari',
+  listen: 'Tingla–Yoz–Gapir', write: '쓰기 · matn yozish', writeai: 'AI ustoz', mock: 'Mock TOPIK',
+};
+const limitError = (section) =>
+  new HttpError(402, `«${FREE_SECTIONS[section]}» bo‘limidagi bu oygi ${FREE_PER_MONTH} ta bepul urinish tugadi.`, { code: 'limit', section, title: FREE_SECTIONS[section], free: FREE_PER_MONTH });
+
+// Palli Pro bo‘lsa — cheklovsiz (null). Aks holda urinishni yozadi va qolganini qaytaradi; tugagan bo‘lsa 402.
+async function useFree(env, user, section) {
+  if (isPremium(user)) return null;
+  const month = monthStart();
+  const row = await env.DB.prepare('SELECT n FROM free_uses WHERE user_id = ? AND section = ? AND month = ?').bind(user.id, section, month).first();
+  const n = row?.n || 0;
+  if (n >= FREE_PER_MONTH) throw limitError(section);
+  await env.DB.prepare('INSERT INTO free_uses (user_id, section, month, n) VALUES (?, ?, ?, 1) ON CONFLICT(user_id, section, month) DO UPDATE SET n = n + 1')
+    .bind(user.id, section, month)
+    .run();
+  return { section, left: FREE_PER_MONTH - n - 1, of: FREE_PER_MONTH };
+}
+
+// Faqat brauzerda ishlaydigan bo‘limlar (qo‘lda yozish, kartochkalar, audio dars, 쓰기 topshiriq) boshlanishida chaqiriladi
+async function freeUseRoute(request, env) {
+  const user = await requireUser(request, env);
+  const b = await readJson(request);
+  const section = String(b?.section || '');
+  if (!['hand', 'cards', 'listen', 'write'].includes(section)) throw new HttpError(400, 'Bo‘lim noto‘g‘ri');
+  return json({ ok: true, _free: await useFree(env, user, section) });
 }
 
 /* ---------------- faollik statistikasi ---------------- */
@@ -844,10 +885,14 @@ async function lessonAudio(env, hash) {
   return new Response(new Uint8Array(r.data), { headers: { 'content-type': r.mime, 'cache-control': 'public, max-age=31536000, immutable' } });
 }
 
-// Talaffuz tekshiruvi — faqat Palli Pro. Ovoz saqlanmaydi: matnga aylantirilib, darhol solishtiriladi.
+// Talaffuz tekshiruvi — bepul darslar ichida va Palli Pro’da. Ovoz saqlanmaydi: matnga aylantirilib, darhol solishtiriladi.
 async function lessonSpeak(request, env) {
   const user = await requireUser(request, env);
-  if (planOf(user) !== 'pro') throw new HttpError(403, 'AI talaffuz bahosi Palli Pro tarifida. O‘z ovozingizni tinglab solishtirish — bepul.');
+  // Bepul foydalanuvchi: shu oy bepul darsni ochgan bo‘lsa, dars ichida AI talaffuz ham ishlaydi (kunlik limit bilan)
+  if (!isPremium(user)) {
+    const u = await env.DB.prepare("SELECT n FROM free_uses WHERE user_id = ? AND section = 'listen' AND month = ?").bind(user.id, monthStart()).first();
+    if (!u?.n) throw limitError('listen');
+  }
   const b = await readJson(request);
   const id = Number(b.id);
   const i = Math.floor(Number(b.i));
@@ -895,9 +940,10 @@ async function gameStart(request, env) {
   const user = await requireUser(request, env);
   const b = await readJson(request);
   const mode = b?.mode === 'uz' ? 'uz' : 'ko';
+  const free = await useFree(env, user, 'game');
   const id = randomId(16);
   await env.DB.prepare('INSERT INTO game_runs (id, user_id, mode, started_at) VALUES (?, ?, ?, ?)').bind(id, user.id, mode, now()).run();
-  return json({ id });
+  return json({ id, _free: free });
 }
 
 async function gameEnd(request, env) {
@@ -1085,19 +1131,11 @@ async function loadActive(env, user, id) {
 
 async function freeUsed(env, userId) {
   const r = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM mock_attempts WHERE user_id = ? AND plan = 'free' AND mode = 'std' AND started_at >= ?"
+    "SELECT COUNT(*) AS n FROM mock_attempts WHERE user_id = ? AND plan = 'free' AND started_at >= ?"
   )
     .bind(userId, monthStart())
     .first();
   return r?.n ?? 0;
-}
-
-// IBT rejimini bepul sinab ko'rish: Pro bo'lmaganlarga bir umrga 1 marta
-async function ibtTrialUsed(env, userId) {
-  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM mock_attempts WHERE user_id = ? AND mode = 'ibt' AND plan != 'pro'")
-    .bind(userId)
-    .first();
-  return (r?.n ?? 0) > 0;
 }
 
 async function mockHome(request, env) {
@@ -1114,7 +1152,6 @@ async function mockHome(request, env) {
   const premium = isPremium(user);
   const plan = planOf(user);
   const used = await freeUsed(env, user.id);
-  const trialUsed = plan === 'pro' ? true : await ibtTrialUsed(env, user.id);
   const hist = await env.DB.prepare(
     `SELECT id, set_id, level, mode, status, end_reason, started_at, finished_at, result
      FROM mock_attempts WHERE user_id = ? ORDER BY started_at DESC LIMIT 10`
@@ -1127,7 +1164,7 @@ async function mockHome(request, env) {
     premiumUntil: user.premium_until || 0,
     price: priceFor(user, 'pro', (await getSettings(env)).prices),
     planTitle: PLAN_TITLE,
-    ibtTrial: plan !== 'pro' && !trialUsed,
+    ibtTrial: plan !== 'pro' && used < FREE_PER_MONTH,
     examNo: `P${String(user.id).padStart(6, '0')}`,
     freePerMonth: FREE_PER_MONTH,
     freeLeft: premium ? null : Math.max(0, FREE_PER_MONTH - used),
@@ -1171,16 +1208,8 @@ async function mockStart(request, env) {
     .all();
   for (const a of act.results) await closeAttempt(env, a, 'abandoned', 'restart');
 
-  if (mode === 'ibt') {
-    if (plan !== 'pro' && (await ibtTrialUsed(env, user.id))) {
-      throw new HttpError(402, 'IBT rejimini bepul sinab ko‘rish imkoniyatidan foydalandingiz. Palli Pro tarifi bilan cheklovsiz topshirishingiz mumkin.');
-    }
-  } else if (!premium && (await freeUsed(env, user.id)) >= FREE_PER_MONTH) {
-    throw new HttpError(
-      402,
-      `Bu oy uchun bepul mock imtihonidan foydalandingiz. Palli Pro tarifi bilan cheklovsiz topshirishingiz mumkin.`
-    );
-  }
+  // Bepul: oddiy va IBT mock birga — oyiga FREE_PER_MONTH ta
+  if (!premium && (await freeUsed(env, user.id)) >= FREE_PER_MONTH) throw limitError('mock');
   const id = randomId();
   const t = now();
   await env.DB.prepare(
@@ -1366,7 +1395,7 @@ async function mockWriteGrade(request, env) {
 
 async function writeAI(request, env) {
   const user = await requireUser(request, env);
-  if (planOf(user) !== 'pro') throw new HttpError(403, 'AI ustoz tahlili Palli Pro tarifida. Avtomatik tekshiruv bepul.');
+  const free = await useFree(env, user, 'writeai');
   const x = cleanInput(await readJson(request));
   const since = dayStart();
   const mine = await env.DB.prepare("SELECT COUNT(*) AS n FROM write_ai WHERE user_id = ? AND created_at >= ? AND task != 'mock'").bind(user.id, since).first();
@@ -1386,7 +1415,7 @@ async function writeAI(request, env) {
     throw e;
   }
   if (rowId) await env.DB.prepare('UPDATE write_ai SET score = ? WHERE id = ?').bind(r.score, rowId).run();
-  return json({ ...r, left: Math.max(0, AI_DAILY - (mine?.n || 0) - 1) });
+  return json({ ...r, left: Math.max(0, AI_DAILY - (mine?.n || 0) - 1), _free: free });
 }
 
 /* ---------------- to'lov ---------------- */
@@ -1394,7 +1423,7 @@ async function writeAI(request, env) {
 async function payInfo(request, env) {
   const user = await requireUser(request, env);
   const last = await env.DB.prepare(
-    "SELECT id, amount, plan, status, note, created_at, reviewed_at FROM payments WHERE user_id = ? AND plan != 'donate' ORDER BY id DESC LIMIT 1"
+    "SELECT id, amount, plan, status, note, created_at, reviewed_at FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 1"
   )
     .bind(user.id)
     .first();
@@ -1887,11 +1916,17 @@ async function admin(segs, request, env) {
     const user = await DB.prepare('SELECT * FROM users WHERE id = ?').bind(pay.user_id).first();
     const t = now();
     const note = String(body.note || '').slice(0, 300) || null;
+    // Istalgan summa: summaga qarab kun (tarif narxi = 30 kun), kamida 1 kun
     if (body.action === 'approve' && pay.plan === 'donate') {
-      await DB.prepare("UPDATE payments SET status = 'approved', note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'").bind(note, t, id).run();
-      await logAdmin(env, 'pay_approve', user.id, `${pay.amount} so‘m · qo‘llab-quvvatlash`);
-      await tgSend(env, user.tg_id, `Qo‘llab-quvvatlaganingiz uchun katta rahmat! ${pay.amount.toLocaleString('ru-RU')} so‘m palli’ni rivojlantirishga sarflanadi.`);
-      return json({ ok: true });
+      const days = donateDays(pay.amount, (await getSettings(env)).prices.one);
+      const until = Math.max(t, user.premium_until || 0) + days * 86400000;
+      await DB.batch([
+        DB.prepare("UPDATE payments SET status = 'approved', note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'").bind(note, t, id),
+        DB.prepare("UPDATE users SET premium_until = ?, plan = 'pro' WHERE id = ?").bind(until, user.id),
+      ]);
+      await logAdmin(env, 'pay_approve', user.id, `${pay.amount} so‘m · istalgan summa · ${days} kun`);
+      await tgSend(env, user.tg_id, `Qo‘llab-quvvatlaganingiz uchun katta rahmat! ${pay.amount.toLocaleString('ru-RU')} so‘m evaziga ${PLAN_TITLE} ${days} kunga ochildi (${fmtDayTz(until)} gacha).`);
+      return json({ ok: true, premiumUntil: until, days });
     }
     if (body.action === 'approve') {
       const until = Math.max(t, user.premium_until || 0) + PREMIUM_DAYS * 86400000;

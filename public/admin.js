@@ -64,7 +64,7 @@ const fmtDay = (ts) => new Date(ts).toLocaleDateString('uz-UZ', { timeZone: 'Asi
 const handle = (u) => (u.handle ? `${u.platform === 'ig' ? 'IG' : 'TG'} @${u.handle}` : '—');
 const som = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 // Yagona tarif — Palli Pro; eski Standart va IBT Pro yozuvlari ham shu nom bilan ko‘rsatiladi
-const PLAN = { std: 'Palli Pro', pro: 'Palli Pro', free: 'Bepul', donate: 'Qo‘llab-quvvatlash' };
+const PLAN = { std: 'Palli Pro', pro: 'Palli Pro', free: 'Bepul', donate: 'Istalgan summa' };
 const planOf = (u) => (u.premium_until > Date.now() ? 'pro' : 'free');
 const planTag = (u) => {
   const p = planOf(u);
@@ -589,7 +589,7 @@ function viewPayments() {
                 h('td', h('button.link-btn', { onclick: () => openUser(p.user_id) }, p.name)),
                 h('td', handle(p)),
                 h('td.num', `${som(p.amount)} so‘m`),
-                h('td', p.plan === 'donate' ? h('span.tag.ok', 'qo‘llab-quvvatlash') : 'Palli Pro'),
+                h('td', p.plan === 'donate' ? h('span.tag.ok', 'istalgan summa') : 'Palli Pro'),
                 h('td.num', p.paid_months),
                 h('td', payTag(p.status)),
                 h('td', p.note || ''),
@@ -626,7 +626,7 @@ async function review(p, action) {
   let note = '';
   if (action === 'approve') {
     const donate = p.plan === 'donate';
-    if (!confirm(`${p.name}: ${som(p.amount)} so‘m (${donate ? 'qo‘llab-quvvatlash' : 'Palli Pro'}) to‘lov tasdiqlansinmi? ${donate ? 'Tarif ochilmaydi, foydalanuvchiga rahmat xabari boradi.' : 'Tarif 30 kunga ochiladi.'}`)) return;
+    if (!confirm(`${p.name}: ${som(p.amount)} so‘m (${donate ? 'istalgan summa' : 'Palli Pro'}) to‘lov tasdiqlansinmi? ${donate ? 'Palli Pro summaga qarab ochiladi (tarif narxi = 30 kun, kamida 1 kun).' : 'Tarif 30 kunga ochiladi.'}`)) return;
   } else {
     note = prompt('Rad etish sababi (foydalanuvchiga yuboriladi):', 'Chek ma’lumotlari mos kelmadi') ?? null;
     if (note === null) return;
@@ -1273,7 +1273,7 @@ function viewSettings() {
             h('h3.sec-title', 'Narx (30 kun, so‘m)'),
             h('div.field', h('label', 'Palli Pro — yagona tarif'), h('input.input', { type: 'number', min: 1000, step: 500, value: String(s.prices.one), ref: (el) => (one = el) })),
             h('div.inline', h('button.btn.btn-primary', { onclick: (e) => save(e.currentTarget) }, 'Saqlash')),
-            h('p.small-note', `Boshlang‘ich narx: ${som(s.defaults.one)} so‘m. Promokod va chegirma yo‘q. Qo‘llab-quvvatlash to‘lovida summani foydalanuvchi o‘zi yozadi. Yangi narx ilovada bir daqiqa ichida ko‘rinadi.`)
+            h('p.small-note', `Boshlang‘ich narx: ${som(s.defaults.one)} so‘m. Promokod va chegirma yo‘q. «Istalgan summa» to‘lovida summani foydalanuvchi yozadi va Palli Pro summaga qarab ochiladi (shu narx = 30 kun). Bepul: har bo‘limda oyiga 2 ta urinish. Yangi narx ilovada bir daqiqa ichida ko‘rinadi.`)
           ),
           h(
             'div.panel.stack',

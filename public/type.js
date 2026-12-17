@@ -148,7 +148,7 @@ export function installType(c) {
       if (UI.kb.hidden && matchMedia('(pointer: fine)').matches) UI.input.focus();
     } catch (e) {
       T = null;
-      put(UI.words, h('div.empty', e.message || 'So‘zlarni yuklab bo‘lmadi'));
+      put(UI.words, h('div.empty', e.paywall ? 'Bu oygi bepul urinishlar tugadi. Davom ettirish uchun Palli Pro yoki istalgan summa.' : e.message || 'So‘zlarni yuklab bo‘lmadi'));
     }
   }
 

@@ -17,6 +17,18 @@ const SEV_UZ = { err: 'Xato', warn: 'Diqqat', tip: 'Maslahat' };
 
 export function installWrite(c) {
   const { h, icon, ICONS, api, go, Screens, state, toast, haptic, relogin, avatar, openProfile, bottomNav, writeTabs } = c;
+
+  // Bepul urinish: oyiga 2 ta; tugagan bo‘lsa to‘lov oynasi chiqadi (api() o‘zi ochadi)
+  const freeGate = async (section) => {
+    try {
+      await api('/free/use', { method: 'POST', body: { section } });
+      return true;
+    } catch (e) {
+      if (e.status === 401) relogin?.();
+      else if (e.status !== 402) toast(e.message);
+      return false;
+    }
+  };
   Object.assign(ICONS, WI);
   let LVL = localStorage.getItem('palli_wr_lvl') || 'easy';
 
@@ -91,7 +103,7 @@ export function installWrite(c) {
     const meta = t.type === 'blank' ? '㉠ ㉡ · 2 ta qisqa javob' : `${t.min}–${t.max} belgi · ${t.style === 'plain' ? '-다 uslubi' : '해요 / 합니다'}`;
     return h(
       'button.wr-card',
-      { onclick: () => go('writeTask', { id: t.id }) },
+      { onclick: async () => (await freeGate('write')) && go('writeTask', { id: t.id }) },
       h('div.wr-card-main', h('b.ko', t.ko), h('span', t.uz), h('small', meta)),
       last ? h('span.wr-last', { class: last.score >= 80 ? 'good' : last.score >= 50 ? 'mid' : 'low' }, h('b', last.score), h('small', 'ball')) : h('span.wr-new', icon('pen'))
     );
@@ -334,26 +346,9 @@ export function installWrite(c) {
     return h('details.wr-box.wr-model', h('summary.wr-box-h', icon('star'), h('b', 'Namuna javob'), h('small', 'ochish')), h('div.wr-model-text.ko', t.model));
   }
 
-  /* ---------------- AI ustoz (Palli Pro) ---------------- */
+  /* ---------------- AI ustoz (bepulga oyiga 2 marta, Palli Pro’da cheklovsiz) ---------------- */
   function aiBox(t, text) {
     const pro = state.user?.plan === 'pro';
-    if (!pro) {
-      return h(
-        'div.mk-lock.wr-ai-lock',
-        h('div.mk-lock-head', icon('spark'), h('b', 'AI ustoz tahlili — Palli Pro tarifida')),
-        h(
-          'ul',
-          [
-            'Grammatika va so‘z tanlovidagi har bir xato — o‘zbekcha tushuntirish bilan',
-            'Noto‘g‘ri ishlatilgan so‘zlar va ularning to‘g‘ri o‘rni',
-            'Matningizning to‘liq tuzatilgan varianti',
-            'Aynan sizning xatolaringiz asosida yangi topshiriqlar',
-          ].map((x) => h('li', icon('ok'), x))
-        ),
-        h('button.btn.btn-rose.btn-block', { onclick: () => go('pay') }, icon('shield'), 'Palli Pro’ni ochish'),
-        h('small.faint', 'Avtomatik tekshiruv, namuna javob va mashqlar bepul qoladi.')
-      );
-    }
     const box = h('div.wr-box.wr-ai');
     const start = () => {
       box.replaceChildren(h('div.wr-box-h', icon('spark'), h('b', 'AI ustoz tahlil qilmoqda…')), h('div.wr-ai-wait', h('div.skeleton'), h('div.skeleton'), h('small.faint', 'Odatda 10–25 soniya. Iltimos, sahifani yopmang.')));
@@ -375,7 +370,7 @@ export function installWrite(c) {
         });
     };
     box.append(
-      h('div.wr-box-h', icon('spark'), h('b', 'AI ustoz tahlili'), h('span.wr-cnt', h('i.tip', 'Palli Pro'))),
+      h('div.wr-box-h', icon('spark'), h('b', 'AI ustoz tahlili'), h('span.wr-cnt', h('i.tip', pro ? 'Palli Pro' : 'oyiga 2 marta bepul'))),
       h('p.muted', 'Grammatika, so‘z tanlovi va mazmunni chuqur tekshiradi, har bir xatoni o‘zbekcha tushuntiradi va matningizni to‘liq tuzatadi.'),
       h('button.btn.btn-rose.btn-block', { onclick: start }, icon('spark'), 'AI bilan tahlil qilish')
     );

@@ -1080,3 +1080,18 @@ textarea.input { resize: vertical; min-height: 88px; padding-top: 12px; line-hei
 .mk-werrs, .mk-wtips { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .mk-werrs s { color: var(--bad); }
 .mk-werrs small { display: block; color: var(--muted); }
+/* Bepul urinishlar tugaganda chiqadigan oyna */
+.pw { display: grid; gap: 12px; text-align: center; padding: 4px 4px 8px; }
+.pw h2 { margin: 0; font-size: 22px; }
+.pw p { margin: 0; color: var(--muted); line-height: 1.45; }
+.pw .pw-joke { padding: 10px 12px; border-radius: 14px; background: rgba(var(--rose-rgb), 0.1); color: var(--text); font-weight: 700; font-size: 14px; }
+.pw .btn { min-height: 52px; }
+.pw-note { color: var(--muted); }
+.pw-eyes { display: flex; justify-content: center; gap: 8px; }
+.pw-eyes svg { width: 54px; height: 54px; }
+.pw-face { fill: #f3c56f; } .pw-face.f1 { fill: #eaa5ab; } .pw-face.f2 { fill: #9fb8f2; } .pw-face.f3 { fill: #b9d9a7; }
+.pw-pupil { fill: #1b1416; animation: pwLook 3.2s ease-in-out infinite; animation-delay: var(--d); }
+.pw-eye { transform-origin: 32px 30px; animation: pwBlink 4s infinite; animation-delay: var(--d); }
+@keyframes pwLook { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(-2.5px, 0); } 60% { transform: translate(2.5px, 1px); } }
+@keyframes pwBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@media (prefers-reduced-motion: reduce) { .pw-pupil, .pw-eye { animation: none; } }
