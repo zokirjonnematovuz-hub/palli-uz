@@ -1,8 +1,8 @@
 // palli — Yozish mashg'uloti (쓰기 연습)
 // Bepul: mavzular, avtomatik (qoidaga asoslangan) tekshiruv, namuna javob, xatolar asosida mashqlar.
 // Premium: AI ustoz to'liq tahlili (server, Workers AI).
-import { LEVELS, TASKS, DRILLS } from "/write-data.js?v=202612171936";
-import { analyze, checkBlank, makeDrills, markSegments, countChars } from "/write-check.js?v=202612171936";
+import { LEVELS, TASKS, DRILLS } from "/write-data.js?v=202612171955";
+import { analyze, checkBlank, makeDrills, markSegments, countChars } from "/write-check.js?v=202612171955";
 
 const WI = {
   pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
