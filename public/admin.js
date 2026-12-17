@@ -353,8 +353,17 @@ function barChart(title, arr, start, fmtVal, total) {
 /* ================= foydalanuvchilar ================= */
 
 function viewUsers() {
-  let search, filter = 'all';
+  let search, filter = 'all', sort = localStorage.getItem('palli.admin.usersSort') || 'new';
   const slot = h('div');
+  const SORTS = {
+    new: ['Yangi ro‘yxatdan o‘tganlar', (a, b) => b.id - a.id],
+    old: ['Eski ro‘yxatdan o‘tganlar', (a, b) => a.id - b.id],
+    seen: ['Oxirgi kirganlar', (a, b) => (b.last_seen || 0) - (a.last_seen || 0)],
+    tests: ['Ko‘p test ishlaganlar', (a, b) => b.tests - a.tests || b.id - a.id],
+  };
+  if (!SORTS[sort]) sort = 'new';
+  const sortSel = h('select.input', { style: 'width:auto', onchange: (e) => { sort = e.target.value; localStorage.setItem('palli.admin.usersSort', sort); paint(); } },
+    ...Object.entries(SORTS).map(([k, [t]]) => h('option', { value: k, selected: k === sort }, t)));
   const F = { all: 'Hammasi', paid: 'Obunachilar', free: 'Bepul', expiring: '3 kunda tugaydi', nobot: 'Bot bloklagan' };
   const chips = h('div.chips.small');
   const paintChips = () => chips.replaceChildren(...Object.entries(F).map(([k, t]) => h('button', { class: filter === k ? 'on' : '', onclick: () => { filter = k; paintChips(); paint(); } }, t)));
@@ -368,7 +377,7 @@ function viewUsers() {
     return !q || `${u.name} ${u.handle || ''} ${u.id}`.toLowerCase().includes(q);
   };
   function paint() {
-    const rows = data.users.filter(match);
+    const rows = data.users.filter(match).sort(SORTS[sort][1]);
     slot.replaceChildren(
       h('small.muted', `${rows.length} ta foydalanuvchi. Batafsil ma’lumot uchun qatorni bosing.`),
       rows.length
@@ -398,7 +407,7 @@ function viewUsers() {
   paint();
   return h(
     'div.stack',
-    h('div.toolbar', h('input.input', { placeholder: 'Qidirish: ism, @username yoki ID', ref: (el) => (search = el), oninput: paint }), chips, h('span.grow'), h('button.btn.btn-ghost', { onclick: () => exportCsv('users', data.users.filter(match)) }, 'Excel (CSV)')),
+    h('div.toolbar', h('input.input', { placeholder: 'Qidirish: ism, @username yoki ID', ref: (el) => (search = el), oninput: paint }), chips, sortSel, h('span.grow'), h('button.btn.btn-ghost', { onclick: () => exportCsv('users', data.users.filter(match)) }, 'Excel (CSV)')),
     slot
   );
 }

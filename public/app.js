@@ -1,12 +1,12 @@
 // palli — Mock TOPIK va TOPIK I / TOPIK II so'z testi (Telegram Mini App + oddiy brauzer)
-import { installMock } from "/mock.js?v=202612161756";
-import { installWrite } from "/write.js?v=202612161756";
-import { installServices } from "/services.js?v=202612161756";
-import { installHand, KB, KB_SHIFT, compose } from "/hand.js?v=202612161756";
-import { installGame } from "/game.js?v=202612161756";
-import { installType } from "/type.js?v=202612161756";
-import { installCards } from "/cards.js?v=202612161756";
-import { installListen } from "/listen.js?v=202612161756";
+import { installMock } from "/mock.js?v=202612171808";
+import { installWrite } from "/write.js?v=202612171808";
+import { installServices } from "/services.js?v=202612171808";
+import { installHand, KB, KB_SHIFT, compose } from "/hand.js?v=202612171808";
+import { installGame } from "/game.js?v=202612171808";
+import { installType } from "/type.js?v=202612171808";
+import { installCards } from "/cards.js?v=202612171808";
+import { installListen } from "/listen.js?v=202612171808";
 const tg = window.Telegram?.WebApp;
 const IN_TG = !!(tg && tg.initData);
 const $app = document.getElementById('app');

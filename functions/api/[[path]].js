@@ -1929,7 +1929,7 @@ async function admin(segs, request, env) {
               MAX(CASE WHEN t.level = 2 THEN t.score END) AS best2
        FROM users u LEFT JOIN tests t ON t.user_id = u.id AND t.finished_at IS NOT NULL
        WHERE (? = '' OR u.name LIKE ? ESCAPE '\\' OR u.handle LIKE ? ESCAPE '\\')
-       GROUP BY u.id ORDER BY u.last_seen DESC LIMIT 1000`
+       GROUP BY u.id ORDER BY u.id DESC LIMIT 1000`
     )
       .bind(q, like, like)
       .all();

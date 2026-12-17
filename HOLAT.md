@@ -263,3 +263,6 @@ Deploydan keyin tekshirish: `curl -s "https://palli.uz/admin?q=$RANDOM"`. Edge y
     - Baholash umumiy kunlik AI chegarasiga (`AI_GLOBAL_DAILY`) kiradi; `write_ai` jadvalida task='mock' bo‘lib yoziladi. Shaxsiy "AI ustoz" limitiga (`AI_DAILY`) kirmaydi.
     - Bir vaqtda ikki marta baholanmasligi uchun 2 daqiqalik qulf ishlatiladi (`settings` jadvalida `wgrade:<id>` kaliti).
     - Fayllar: `src/mock-write-ai.js` (yangi), `src/mock.js` (`applyWriteGrade`, `needsWriteGrade`), API, `public/mock.js` (`writeFeedback`), `app.css` (`.mk-w*`). Joylandi.
+- **12-17:**
+  - Loyiha GitHub’ga ulandi: yopiq repo `zokirjonnematovuz-hub/palli-uz` (`main`). `.gitignore` da `.dev.vars*`, `.claude/settings.local.json` va `reyting_hammasi.*` (foydalanuvchilarning ismlari) bor. Repo ochiq qilinmasin: unda pullik mock javoblari (`data/mocks`) bor.
+  - Admin → Foydalanuvchilar: ro‘yxat endi ID bo‘yicha tartibli (yangi ro‘yxatdan o‘tganlar tepada). Qo‘shimcha saralash: eski ro‘yxatdan o‘tganlar, oxirgi kirganlar, ko‘p test ishlaganlar; tanlov `localStorage` (`palli.admin.usersSort`) da saqlanadi.
