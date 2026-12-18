@@ -132,7 +132,7 @@ export function installMock(c) {
       h(
         'div.mk-plan-btns',
         h('button.btn.btn-primary', { onclick: () => go('pay') }, h('b', PRO), h('small', `${som(d.price)} so‘m/oy`)),
-        h('button.btn.btn-outline', { onclick: () => go('pay', { kind: 'donate' }) }, h('b', 'Istalgan summa'), h('small', 'summaga qarab kun'))
+        h('button.btn.btn-outline', { onclick: () => go('pay', { kind: 'donate' }) }, h('b', 'Istalgan summa'), h('small', 'izoh bilan'))
       ),
       h('small.mk-plan-note', `${PRO}: cheklovsiz mock va IBT rejimi, yozish (쓰기), tahlil, AI ustoz va «Tingla–Yoz–Gapir»da AI talaffuz bahosi — hammasi bitta tarifda.`)
     );
@@ -1507,8 +1507,7 @@ export function installMock(c) {
   function payContent(d, reload, want) {
     const out = [];
     let sel = want;
-    let priceEl, cardNote, amountWrap, amountInput;
-    const donateDays = (a) => Math.max(1, Math.floor((a * 30) / d.price));
+    let priceEl, cardNote, amountWrap, amountInput, commentInput;
     const amountNow = () => (sel === 'donate' ? Math.floor(Number(String(amountInput?.value || '').replace(/\D/g, ''))) || 0 : d.price);
     if (d.premium) {
       out.push(
@@ -1520,7 +1519,7 @@ export function installMock(c) {
     const plans = h(
       'div.pay-plans',
       opt('pro', PRO, [h('b', som(d.price)), ' so‘m/oy'], h('ul', PRO_FEATS.map((f) => h('li', icon('ok'), f)))),
-      opt('donate', 'Istalgan summa', 'minimal yo‘q', h('p.pay-plan-sub', `Xohlagan summangizni to‘lang — Palli Pro summaga qarab ochiladi: ${som(d.price)} so‘m = 30 kun, ${som(Math.round(d.price / 3))} so‘m = 10 kun. Kamida 1 kun.`))
+      opt('donate', 'Istalgan summa', 'minimal yo‘q', h('p.pay-plan-sub', 'Xohlagan summangizni to‘lang, minimal summa yo‘q. Izohda saytga nima qo‘shilishini xohlashingizni yozing — jamoamiz har birini o‘qiydi.'))
     );
     function pick(k) {
       sel = k;
@@ -1533,7 +1532,7 @@ export function installMock(c) {
       if (amountWrap) amountWrap.hidden = !donate;
       priceEl?.replaceChildren(
         ...(donate
-          ? [h('small', 'Istalgan summa'), h('div', h('b', amountNow() ? som(amountNow()) : '—'), h('span', ' so‘m')), h('p', amountNow() ? `${PRO} ${donateDays(amountNow())} kunga ochiladi. Rahmat!` : 'Summani yozing — necha kun ochilishini shu yerda ko‘rasiz.')]
+          ? [h('small', 'Istalgan summa'), h('div', h('b', amountNow() ? som(amountNow()) : '—'), h('span', ' so‘m')), h('p', 'palli’ni rivojlantirishga qo‘shgan hissangiz uchun rahmat!')]
           : [h('small', `${PRO} · 30 kun`), h('div', h('b', som(d.price)), h('span', ' so‘m')), h('p', 'Hamma imkoniyatlar bitta tarifda, cheklovsiz. Bepul: har bo‘limda oyiga 2 ta urinish.')])
       );
       if (cardNote) cardNote.textContent = donate ? 'O‘zingiz xohlagan summani o‘tkazing va chek rasmini (skrinshot) saqlab qo‘ying.' : `Aynan ${som(d.price)} so‘m o‘tkazing va to‘lov chekining rasmini (skrinshot) saqlab qo‘ying.`;
@@ -1549,6 +1548,13 @@ export function installMock(c) {
       )
     );
     out.push(h('div.mk-price', { ref: (el) => (priceEl = el) }));
+    out.push(
+      h(
+        'div.field',
+        h('label', 'Izoh (ixtiyoriy)'),
+        h('textarea.input', { ref: (el) => (commentInput = el), rows: 3, maxlength: 1000, placeholder: 'Saytga nima qo‘shilishini xohlaysiz? Yoki istalgan fikringizni yozing.' })
+      )
+    );
 
     const last = d.last;
     if (last && last.status === 'pending') {
@@ -1631,9 +1637,12 @@ export function installMock(c) {
             sendBtn.replaceChildren(h('span.spin'), 'Yuborilmoqda…');
             try {
               const blob = await compressImage(file);
-              await api('/pay/submit', { method: 'POST', body: blob, raw: true, contentType: 'image/jpeg', headers: donate ? { 'x-kind': 'donate', 'x-amount': String(amountNow()) } : {} });
+              const comment = commentInput?.value.trim().slice(0, 1000);
+              const headers = donate ? { 'x-kind': 'donate', 'x-amount': String(amountNow()) } : {};
+              if (comment) headers['x-comment'] = encodeURIComponent(comment);
+              await api('/pay/submit', { method: 'POST', body: blob, raw: true, contentType: 'image/jpeg', headers });
               haptic('success');
-              toast(donate ? 'Rahmat! Chek yuborildi. Tasdiqlangach Palli Pro ochiladi.' : 'Chek yuborildi. Tasdiqlangach xabar beramiz!', 4000);
+              toast(donate ? 'Rahmat! Chek va izohingiz yuborildi.' : 'Chek yuborildi. Tasdiqlangach xabar beramiz!', 4000);
               reload();
             } catch (e) {
               if (e.status === 401) return relogin();
@@ -1646,7 +1655,7 @@ export function installMock(c) {
         'Chekni yuborish'
       )
     );
-    out.push(h('p.note', '3. Admin chekni tekshiradi. Tasdiqlangach Palli Pro darhol ochiladi: tarif — 30 kunga, istalgan summa — summaga qarab.'));
+    out.push(h('p.note', '3. Admin chekni tekshiradi. Tarif uchun to‘lov tasdiqlangach Palli Pro darhol 30 kunga ochiladi.'));
     paintPrice();
     return out;
   }

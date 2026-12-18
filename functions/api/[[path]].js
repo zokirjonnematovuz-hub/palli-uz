@@ -738,7 +738,6 @@ async function typePodium(request, env) {
 /* ---------------- bepul urinishlar: har bo‘limda oyiga 2 ta ---------------- */
 
 // Istalgan summa → kunlar: tarif narxi 30 kunga teng, kamida 1 kun
-const donateDays = (amount, price) => Math.max(1, Math.floor((amount * PREMIUM_DAYS) / Math.max(1, price)));
 
 const FREE_SECTIONS = {
   quiz: 'So‘z testi', type: 'Tez yozish', game: 'So‘z ovchisi', hand: 'So‘z yozish', cards: 'So‘z kartochkalari',
@@ -1460,15 +1459,21 @@ async function paySubmit(request, env) {
     if (!(amount >= 1 && amount <= 100000000)) throw new HttpError(400, 'Summani so‘mda kiriting');
   }
   const plan = donate ? 'donate' : 'pro';
+  // Izoh (ixtiyoriy): sarlavhada encodeURIComponent bilan keladi
+  let comment = '';
+  try {
+    comment = decodeURIComponent(request.headers.get('x-comment') || '');
+  } catch {}
+  comment = comment.replace(/\s+/g, ' ').trim().slice(0, 1000) || null;
   await env.DB.prepare(
-    `INSERT INTO payments (user_id, amount, base_amount, promo, plan, ig_handle, mime, receipt, status, created_at) VALUES (?, ?, ?, NULL, ?, NULL, ?, ?, 'pending', ?)`
+    `INSERT INTO payments (user_id, amount, base_amount, promo, plan, ig_handle, mime, receipt, status, created_at, comment) VALUES (?, ?, ?, NULL, ?, NULL, ?, ?, 'pending', ?, ?)`
   )
-    .bind(user.id, amount, amount, plan, isPng ? 'image/png' : 'image/jpeg', buf, now())
+    .bind(user.id, amount, amount, plan, isPng ? 'image/png' : 'image/jpeg', buf, now(), comment)
     .run();
   await tgSend(
     env,
     env.ADMIN_CHAT_ID,
-    `${donate ? 'Qo‘llab-quvvatlash' : `Yangi to‘lov (${PLAN_TITLE})`}: ${user.name}${user.handle ? ' @' + user.handle : ''} — ${amount.toLocaleString('ru-RU')} so‘m. Admin panelda tekshiring.`
+    `${donate ? 'Istalgan summa' : `Yangi to‘lov (${PLAN_TITLE})`}: ${user.name}${user.handle ? ' @' + user.handle : ''} — ${amount.toLocaleString('ru-RU')} so‘m.${comment ? `\nIzoh: ${comment}` : ''}\nAdmin panelda tekshiring.`
   );
   return json({ ok: true });
 }
@@ -1889,7 +1894,7 @@ async function admin(segs, request, env) {
   if (route === 'GET /payments') {
     const st = new URL(request.url).searchParams.get('status') || 'pending';
     const r = await DB.prepare(
-      `SELECT p.id, p.amount, p.base_amount, p.promo, p.plan, p.ig_handle, p.status, p.note, p.created_at, p.reviewed_at,
+      `SELECT p.id, p.amount, p.base_amount, p.promo, p.plan, p.ig_handle, p.status, p.note, p.comment, p.created_at, p.reviewed_at,
               u.id AS user_id, u.name, u.handle, u.platform, u.paid_months, u.ig_follow, u.premium_until, u.plan AS user_plan
        FROM payments p JOIN users u ON u.id = p.user_id
        WHERE (? = 'all' OR p.status = ?)
@@ -1916,16 +1921,24 @@ async function admin(segs, request, env) {
     const user = await DB.prepare('SELECT * FROM users WHERE id = ?').bind(pay.user_id).first();
     const t = now();
     const note = String(body.note || '').slice(0, 300) || null;
-    // Istalgan summa: summaga qarab kun (tarif narxi = 30 kun), kamida 1 kun
+    // Istalgan summa: necha kun ochilishini admin o‘zi yozadi (0 — hech narsa ochilmaydi, faqat rahmat)
     if (body.action === 'approve' && pay.plan === 'donate') {
-      const days = donateDays(pay.amount, (await getSettings(env)).prices.one);
+      const days = Math.floor(Number(body.days));
+      if (!(days >= 0 && days <= 3650)) throw new HttpError(400, 'Kunlar sonini 0 dan 3650 gacha kiriting');
+      const amt = pay.amount.toLocaleString('ru-RU');
+      if (!days) {
+        await DB.prepare("UPDATE payments SET status = 'approved', note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'").bind(note, t, id).run();
+        await logAdmin(env, 'pay_approve', user.id, `${pay.amount} so‘m · istalgan summa · kun ochilmadi`);
+        await tgSend(env, user.tg_id, `Qo‘llab-quvvatlaganingiz uchun katta rahmat! ${amt} so‘m qabul qilindi. Izohingizni jamoamiz albatta o‘qiydi.`);
+        return json({ ok: true, days: 0 });
+      }
       const until = Math.max(t, user.premium_until || 0) + days * 86400000;
       await DB.batch([
         DB.prepare("UPDATE payments SET status = 'approved', note = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'").bind(note, t, id),
         DB.prepare("UPDATE users SET premium_until = ?, plan = 'pro' WHERE id = ?").bind(until, user.id),
       ]);
       await logAdmin(env, 'pay_approve', user.id, `${pay.amount} so‘m · istalgan summa · ${days} kun`);
-      await tgSend(env, user.tg_id, `Qo‘llab-quvvatlaganingiz uchun katta rahmat! ${pay.amount.toLocaleString('ru-RU')} so‘m evaziga ${PLAN_TITLE} ${days} kunga ochildi (${fmtDayTz(until)} gacha).`);
+      await tgSend(env, user.tg_id, `Qo‘llab-quvvatlaganingiz uchun katta rahmat! ${amt} so‘m qabul qilindi, ${PLAN_TITLE} ${days} kunga ochildi (${fmtDayTz(until)} gacha).`);
       return json({ ok: true, premiumUntil: until, days });
     }
     if (body.action === 'approve') {

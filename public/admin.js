@@ -581,7 +581,7 @@ function viewPayments() {
     slot.replaceChildren(
       rows.length
         ? tbl(
-            ['Vaqt', 'Ism', 'Username', 'Summa', 'Turi', 'To‘lovlar soni', 'Holat', 'Izoh', ''],
+            ['Vaqt', 'Ism', 'Username', 'Summa', 'Turi', 'To‘lovlar soni', 'Holat', 'Foydalanuvchi izohi', 'Admin izohi', ''],
             rows.map((p) =>
               h(
                 'tr',
@@ -592,6 +592,7 @@ function viewPayments() {
                 h('td', p.plan === 'donate' ? h('span.tag.ok', 'istalgan summa') : 'Palli Pro'),
                 h('td.num', p.paid_months),
                 h('td', payTag(p.status)),
+                h('td', p.comment ? h('div', { style: 'max-width:280px;white-space:pre-wrap;word-break:break-word' }, p.comment) : ''),
                 h('td', p.note || ''),
                 h(
                   'td',
@@ -624,16 +625,22 @@ async function showReceipt(p) {
 
 async function review(p, action) {
   let note = '';
+  let days;
   if (action === 'approve') {
-    const donate = p.plan === 'donate';
-    if (!confirm(`${p.name}: ${som(p.amount)} so‘m (${donate ? 'istalgan summa' : 'Palli Pro'}) to‘lov tasdiqlansinmi? ${donate ? 'Palli Pro summaga qarab ochiladi (tarif narxi = 30 kun, kamida 1 kun).' : 'Tarif 30 kunga ochiladi.'}`)) return;
+    if (p.plan === 'donate') {
+      // Istalgan summa: necha kun ochilishini admin o‘zi yozadi
+      const v = prompt(`${p.name}: ${som(p.amount)} so‘m (istalgan summa).${p.comment ? `\nIzoh: ${p.comment}` : ''}\n\nPalli Pro necha kunga ochilsin? 0 — hech narsa ochilmaydi, faqat rahmat xabari.`, '0');
+      if (v === null) return;
+      days = Math.floor(Number(String(v).replace(/\D/g, '') || 0));
+      if (!(days >= 0 && days <= 3650)) return toast('Kunlar sonini 0 dan 3650 gacha kiriting');
+    } else if (!confirm(`${p.name}: ${som(p.amount)} so‘m (Palli Pro) to‘lov tasdiqlansinmi? Tarif 30 kunga ochiladi.`)) return;
   } else {
     note = prompt('Rad etish sababi (foydalanuvchiga yuboriladi):', 'Chek ma’lumotlari mos kelmadi') ?? null;
     if (note === null) return;
   }
   try {
-    await api(`/payments/${p.id}`, { method: 'POST', body: { action, note } });
-    toast(action === 'approve' ? 'Tasdiqlandi — foydalanuvchiga xabar yuborildi' : 'Rad etildi');
+    await api(`/payments/${p.id}`, { method: 'POST', body: { action, note, days } });
+    toast(action === 'approve' ? (days ? `Tasdiqlandi — Palli Pro ${days} kunga ochildi` : 'Tasdiqlandi — foydalanuvchiga xabar yuborildi') : 'Rad etildi');
     dashboard();
   } catch (e) {
     toast(e.message);
@@ -1273,7 +1280,7 @@ function viewSettings() {
             h('h3.sec-title', 'Narx (30 kun, so‘m)'),
             h('div.field', h('label', 'Palli Pro — yagona tarif'), h('input.input', { type: 'number', min: 1000, step: 500, value: String(s.prices.one), ref: (el) => (one = el) })),
             h('div.inline', h('button.btn.btn-primary', { onclick: (e) => save(e.currentTarget) }, 'Saqlash')),
-            h('p.small-note', `Boshlang‘ich narx: ${som(s.defaults.one)} so‘m. Promokod va chegirma yo‘q. «Istalgan summa» to‘lovida summani foydalanuvchi yozadi va Palli Pro summaga qarab ochiladi (shu narx = 30 kun). Bepul: har bo‘limda oyiga 2 ta urinish. Yangi narx ilovada bir daqiqa ichida ko‘rinadi.`)
+            h('p.small-note', `Boshlang‘ich narx: ${som(s.defaults.one)} so‘m. Promokod va chegirma yo‘q. «Istalgan summa» to‘lovida summani va izohni foydalanuvchi yozadi; tasdiqlashda Palli Pro necha kunga ochilishini o‘zingiz kiritasiz (0 — ochilmaydi). Bepul: har bo‘limda oyiga 2 ta urinish. Yangi narx ilovada bir daqiqa ichida ko‘rinadi.`)
           ),
           h(
             'div.panel.stack',

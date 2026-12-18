@@ -60,7 +60,8 @@ Tarixiy tafsilotlar `README.md` (birinchi sozlash) va `MOCK_HOLAT.md` (mock/tari
   - Narx admin → Sozlamalar’da (`settings.prices.one`, boshlang‘ichi `PRICES.one` — `src/mock.js`). Eski `std`/`pro`/`proIg` narxlari e’tiborga olinmaydi.
   - **Promokod va Instagram chegirmasi yo‘q** (API, to‘lov sahifasi va admin bo‘limi olib tashlandi; `promo_codes` jadvali bazada qoldi).
   - Eski Standart obunachilari ham muddati tugaguncha Palli Pro imkoniyatlarini oladi (`planOf` → faqat `pro` yoki `free`).
-  - **Istalgan summa** (oldingi nomi «Qo‘llab-quvvatlash»): foydalanuvchi istalgan summani (minimal yo‘q) o‘tkazib chek yuboradi (`x-kind: donate`, `x-amount`), `payments.plan = 'donate'`. Tasdiqlanganda Palli Pro **summaga qarab** ochiladi: kunlar = summa × 30 / narx, kamida 1 kun (`donateDays`).
+  - **Istalgan summa**: foydalanuvchi istalgan summani (minimal yo‘q) o‘tkazib chek yuboradi (`x-kind: donate`, `x-amount`), `payments.plan = 'donate'`. Avtomatik kun hisobi yo‘q: tasdiqlashda admin Palli Pro necha kunga ochilishini o‘zi yozadi (`days`, 0 — hech narsa ochilmaydi, faqat rahmat xabari).
+  - **Izoh**: to‘lov sahifasida ixtiyoriy izoh (saytga nima qo‘shilsin yoki istalgan fikr), `x-comment` sarlavhasida `encodeURIComponent` bilan, 1000 belgigacha → `payments.comment` (migratsiya 0017). Admin «To‘lovlar» jadvalida va Telegram xabarida ko‘rinadi.
   - **Bepul: har bo‘limda oyiga 2 ta urinish** (`FREE_PER_MONTH = 2`). Hisob `free_uses` jadvalida (migratsiya 0016), mock — `mock_attempts` bo‘yicha (oddiy va IBT birga). Server yozadi: `test/start` (quiz), `type/start`, `game/start`, `mock/start`, `write/ai` (writeai); brauzer bo‘limlari boshida `POST /free/use {section: hand|cards|listen|write}`. AI talaffuz — shu oy bepul dars ochilgan bo‘lsa ishlaydi. Tugaganda 402 `{code:'limit', section, title}` → `api()` to‘lov oynasini ochadi (`openPaywall`, «4 juft qora ko‘z» hazili bilan). Javobdagi `_free.left` bo‘yicha «yana N ta bepul urinish qoldi» toast chiqadi.
   - «Qo‘shimcha tariflar» (xizmatlar) kartasi bosh sahifadan olib tashlandi; `services.js` va admin «Arizalar» kodda qoldi.
 - **To‘lov jarayoni:**
@@ -277,3 +278,4 @@ Deploydan keyin tekshirish: `curl -s "https://palli.uz/admin?q=$RANDOM"`. Edge y
   - Admin grafiklaridagi sana yozuvi «2026-» bo‘lib kesilardi → endi «dd.mm».
 - **12-18 (2):**
   - Hamma bo‘limlarda oyiga 2 ta bepul urinish, keyin Palli Pro (15 000) yoki istalgan summa (summaga qarab kun). To‘lov oynasida jamoa haqida hazil: «4 kishi ishlaydi — 4 juft qora ko‘z sizga tikilib turibdi». AI ustoz va AI talaffuz endi bepulga ham (cheklov ichida) ochiq. Tafsilot — 2-bo‘lim, «Tarif».
+- **12-18 (3):** Istalgan summadagi avtomatik kun hisobi olib tashlandi — kunni admin tasdiqlashda yozadi (0 = ochilmaydi). To‘lov sahifasiga ixtiyoriy izoh maydoni qo‘shildi (migratsiya 0017).

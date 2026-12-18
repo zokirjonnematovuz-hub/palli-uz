@@ -238,7 +238,7 @@ function openPaywall(d) {
       h('p', `«${d.title || 'Bu bo‘lim'}»da bu oy ${d.free || 2} ta bepul urinishdan foydalandingiz. Davom ettirish uchun tarifni oling yoki istalgan summani to‘lang.`),
       h('p.pw-joke', 'palli.uz jamoasida 4 kishi ishlaydi — hozir 4 juft qora ko‘z sizga umid bilan tikilib turibdi. Har qanday summa ularni xursand qiladi 🙂'),
       h('button.btn.btn-primary.btn-block', { onclick: () => go('pay') }, h('b', 'Palli Pro'), ` · ${som(price)} so‘m / 30 kun`),
-      h('button.btn.btn-ghost.btn-block', { onclick: () => go('pay', { kind: 'donate' }) }, 'Istalgan summa to‘lash'),
+      h('button.btn.btn-ghost.btn-block', { onclick: () => go('pay', { kind: 'donate' }) }, 'Istalgan summa · izoh bilan'),
       h('small.pw-note', 'Keyingi oyning boshida har bo‘limda yana 2 ta bepul urinish ochiladi.')
     )
   );
