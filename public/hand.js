@@ -1,6 +1,6 @@
 // palli — Yozish mashqi: harfdan TOPIK 6급 gacha, qo'lda yozib (ustidan chizish + xotiradan)
 // Tekshiruv brauzerda: chizilgan shakl shrift harfi bilan solishtiriladi (taxminiy).
-import { STROKES, JAMO, SYL, TOPICS, STAGES } from "/hand-data.js?v=202612171955";
+import { STROKES, JAMO, SYL, TOPICS, STAGES } from "/hand-data.js?v=202612181759";
 
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'.split('');
 const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'.split('');
